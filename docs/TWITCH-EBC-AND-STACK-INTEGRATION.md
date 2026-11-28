@@ -1,6 +1,6 @@
 # WEST Gaming Aitum Multistream — EBC and stack integration
 
-**Status date:** 27 November 2026  
+**Status date:** 28 November 2026  
 **Current source:** main · Aitum Multistream 1.0.10 · OBS 33.0.3  
 **Windows x64 CI:** [#46036486335](https://github.com/westkerberos/obs-aitum-multistream/actions/runs/46036486335) — success
 
@@ -33,15 +33,15 @@ When an EBC-enabled Twitch destination starts, Multistream:
 
 The ordinary OBS Main Canvas stream is not converted into the EBC output; EBC is a separate Multistream-managed Twitch output.
 
-**Current WEST Gaming profile routing:** the Main Canvas horizontal stream is YouTube Horizontal. TikTok Dual LIVE Landscape reuses that active Main Canvas output's video/audio encoders; the observed 2560×1440 HEVC/H.265 25 Mbps encoder is therefore the YouTube/Main Canvas encoder, not Twitch. TikTok Portrait can separately reuse the portrait encoder in Twitch EBC's dedicated encoder group. Never conflate the YouTube Main Canvas encoder with the independently negotiated Twitch EBC encoders.
+**Current WEST Gaming profile routing:** the Main Canvas horizontal stream is YouTube Horizontal. TikTok Dual LIVE Landscape reuses that active Main Canvas output's video/audio encoders; the observed 2560×1440 HEVC/H.265 25 Mbps encoder is therefore the YouTube/Main Canvas encoder, not Twitch. TikTok Portrait separately uses the exact 1080×1920 portrait encoder in Twitch EBC's dedicated encoder group. Never conflate the YouTube Main Canvas encoder with the independently negotiated Twitch EBC encoders.
 
 ## Vertical destinations and portrait encoder reuse
 
-Vertical Canvas searches active OBS outputs for the EBC output prefix, inspects attached video encoders, matches the current portrait canvas/compatible portrait ratio and chooses the highest-resolution matching track.
+Vertical Canvas searches active OBS outputs named with the Aitum EBC prefix and selects the highest-resolution portrait encoder that satisfies the configured portrait canvas. For the current TikTok Portrait profile, the required track is exactly **1080×1920**; a 360×640 same-aspect track is not a valid substitute.
 
-The reserved Vertical Canvas encoder selection is __aitum_twitch_ebc_vertical__. When this is selected, the output should reuse the exact negotiated EBC portrait encoder object; it must not create another independent video encoder when a valid match exists.
+The reserved Vertical Canvas encoder selection is __aitum_twitch_ebc_vertical__. It is a strict dependency: when selected, the output must reuse the exact negotiated EBC portrait encoder object and must not create a lower-resolution or independent replacement.
 
-If EBC is unavailable, Vertical Canvas now prompts the user to start Twitch first or explicitly continue with an independent vertical encoder. That choice is intentional because an independent encoder increases encoder load. This pre-flight is implemented for individual start and Start All.
+If the exact EBC portrait track is unavailable, block only that EBC-dependent destination. Start All skips that destination and continues with unrelated enabled outputs. Independent encoders remain available only for destinations explicitly configured to use them; they are not an automatic EBC fallback.
 
 ## TikTok target bridge
 
@@ -62,6 +62,12 @@ The WEST fork's buildspec pins OBS 33.0.3 and 2026-10-23 dependencies. Do not re
 - Start TikTok Dual LIVE only after both prerequisites are satisfied.
 
 Twitch being active alone is not enough for TikTok Landscape. Main Canvas being active alone is not enough for vertical targets configured to reuse EBC.
+
+## Mandatory output isolation and teardown
+
+A stop/error callback for one Aitum destination updates and cleans up that destination only. It must not request a global OBS stop/exit or stop unrelated YouTube, Twitch EBC, Instagram or Vertical Canvas outputs. Twitch EBC resources are leased until the parent output and every grouped encoder consumer are inactive. During OBS exit, disconnect callbacks, request asynchronous stops, wait for active outputs/encoders, and retain resource references until process exit whenever inactivity cannot be proven. Do not release an EBC canvas/group/encoder while a Vertical Canvas output still consumes it.
+
+Acceptance target: a platform policy closure, RTMP failure or output-stop callback must not crash OBS or cascade into unrelated destinations. Absolute immunity from unrelated OBS-core, Windows, GPU-driver or third-party-plugin failures cannot be guaranteed.
 
 ## Verification and maintenance
 
