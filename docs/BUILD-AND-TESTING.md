@@ -1,6 +1,6 @@
 # Build and verification — WEST Gaming Aitum Multistream
 
-**Status date:** 27 November 2026  
+**Status date:** 28 November 2026  
 **Target:** OBS Studio 33.0.3 · Windows x64 · Aitum Multistream 1.0.10
 
 ## Scope and matched companion
@@ -59,22 +59,26 @@ This was a short runtime session using Vertical Canvas 1.6.7, not the new 1.6.8 
 1. Clean OBS 33.0.3 standard and portable installations: verify one copy of each matching plugin loads from the intended plugin folder.
 2. Main Canvas normal outputs and Twitch EBC.
 3. EBC request includes both Main Canvas and Vertical Canvas portrait canvas.
-4. Verify negotiated encoders/track resolutions and that Twitch's landscape + portrait outputs both start/stop.
-5. Verify each opted-in vertical output is attached to the same OBS video encoder object as the EBC portrait track.
+4. Verify Twitch EBC negotiated track resolutions, including the exact 1080×1920 portrait track. TikTok Landscape must separately reuse the YouTube Horizontal/Main Canvas video/audio encoders, never Twitch EBC.
+5. Verify each EBC-opted-in vertical output is attached to the exact required EBC portrait encoder object; a 360×640 lower-resolution substitute or independent fallback must be rejected.
 6. Verify Vertical Canvas destination list refresh after OBS startup, profile changes, restart and saved target edit.
 7. Verify TikTok configuration handoff and that the bridge does not duplicate TikTok session/runtime.
 8. Exercise the sequence Twitch EBC → YouTube Vertical → YouTube Horizontal → Instagram Vertical → TikTok Dual LIVE.
-9. Disconnect one output and ensure unrelated destinations remain active; verify reconnect and stop callbacks are safe.
-10. Test profile save/reload, repeated start/stop and long-duration runtime on the exact paired commits.
+9. Inject a failure/rejection for one destination at a time (Twitch EBC, YouTube Horizontal, TikTok Portrait, TikTok Landscape, Instagram). Confirm only the affected destination/session stops, OBS remains open and unrelated outputs stay active; a Landscape-only failure must not force-stop Portrait.
+10. Stop/restart Twitch EBC while Vertical Canvas is using its tracks, in both stop orders; confirm encoder/canvas leases remain until all consumers are inactive.
+11. Test profile save/reload, at least ten start/stop cycles, repeated OBS close/reopen with active/reconnecting outputs and long-duration runtime on the exact paired commits.
 
 ## Release gates
+
+**Current Aitum shutdown candidate:** branch `fix/ebc-group-canvas-lease-lifecycle-20261128`, commit `3ded551e3b3fbb2585cdcc3d47db1d0d55806e2d`, Windows x64 build/package succeeded in Actions run [#46173256606](https://github.com/westkerberos/obs-aitum-multistream/actions/runs/46173256606). Artifact `aitum-multistream-1.0.10-windows-x64-bbb802675`; SHA-256 `2d87b264efbb2398125cbb7ae06dc772fdb2e7c5da8a3da796f459f20d49733e`. This is compile/package evidence only; paired runtime, cross-platform failure injection and repeated OBS shutdown/reopen remain pending.
+
 
 - [x] OBS 33.0.3 Windows x64 build/package.
 - [x] Aitum 1.0.10 version/manifest, OBS 33 installer layout and Vertical destination reload fix.
 - [x] TikTok configuration bridge and Twitch EBC implementation present in source.
 - [x] Short-session runtime log shows EBC + Main Canvas + TikTok Dual LIVE working with the previous Vertical Canvas 1.6.7 build.
-- [ ] Paired runtime validation with the exact Vertical Canvas 1.6.8 build.
-- [ ] Extended Twitch EBC/TikTok soak and failure/reconnect test.
+- [ ] Paired runtime validation with the exact Vertical Canvas 1.6.8 build, strict 1080×1920 Portrait/no-fallback and YouTube Main Canvas Landscape routing.
+- [ ] Extended Twitch EBC/TikTok soak, external platform-stop simulation, cross-platform isolation and OBS shutdown/reopen test.
 - [ ] Source-license/provenance blockers in the companion TikTok runtime independently cleared or remediated before public binary distribution.
 
 No stable combined WEST Gaming binary release is claimed.
