@@ -150,7 +150,7 @@ bool obs_module_load(void)
 		blog(LOG_ERROR, "[Aitum Multistream] Aitum Stream Suite detected, please uninstall it to use Aitum Multistream.");
 		return false;
 	}
-	blog(LOG_INFO, "[Aitum-Multistream] loaded version %s", PROJECT_VERSION);
+	blog(LOG_INFO, "[Aitum-Multistream] loaded version %s (WEST build %s, commit %s)", PROJECT_VERSION, WEST_BUILD_ID, WEST_BUILD_COMMIT);
 
 	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
 	multistream_dock = new MultistreamDock(main_window);
