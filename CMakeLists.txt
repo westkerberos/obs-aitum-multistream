@@ -8,6 +8,39 @@ endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
 
 project(${_name} VERSION ${_version})
+# WEST build identity: retain the upstream semantic version and add immutable
+# source/build identifiers for installed-binary diagnostics.
+set(WEST_BUILD_COMMIT "$ENV{GITHUB_SHA}")
+if(WEST_BUILD_COMMIT STREQUAL "")
+  execute_process(
+    COMMAND git rev-parse HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    OUTPUT_VARIABLE WEST_BUILD_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+endif()
+if(WEST_BUILD_COMMIT STREQUAL "")
+  set(WEST_BUILD_COMMIT "unknown")
+endif()
+set(WEST_BUILD_COMMIT_SHORT "${WEST_BUILD_COMMIT}")
+if(WEST_BUILD_COMMIT MATCHES "^[0-9a-fA-F]+$")
+  string(LENGTH "${WEST_BUILD_COMMIT}" WEST_BUILD_COMMIT_LENGTH)
+  if(WEST_BUILD_COMMIT_LENGTH GREATER_EQUAL 12)
+    string(SUBSTRING "${WEST_BUILD_COMMIT}" 0 12 WEST_BUILD_COMMIT_SHORT)
+  endif()
+else()
+  set(WEST_BUILD_COMMIT_SHORT "unknown")
+endif()
+
+set(WEST_BUILD_RUN_ID "$ENV{GITHUB_RUN_ID}")
+if(NOT WEST_BUILD_RUN_ID STREQUAL "")
+  set(WEST_BUILD_RUN_TAG "run${WEST_BUILD_RUN_ID}")
+else()
+  string(TIMESTAMP WEST_BUILD_RUN_TAG "%Y%m%dT%H%M%SZ" UTC)
+endif()
+set(WEST_BUILD_ID "${WEST_BUILD_COMMIT_SHORT}-${WEST_BUILD_RUN_TAG}")
+
 
 include(compilerconfig)
 include(defaults)
