@@ -31,7 +31,7 @@ static MultistreamDock *multistream_dock = nullptr;
 namespace {
 struct DeferredEbcResources {
 	obs_output_t *output = nullptr;
-	std::vector<obs_encoder_t *> encoders;
+	std::vector<obs_weak_encoder_t *> encoders;
 	TwitchEbcEncoderGroup group;
 	std::shared_ptr<obs_canvas_t> canvas;
 };
@@ -47,22 +47,34 @@ static void CaptureEbcEncoders(DeferredEbcResources &resources, obs_output_t *ou
 {
 	if (!output)
 		return;
+
+	// Weak references let us observe whether an encoder still exists/has active
+	// consumers without adding another strong OBS reference that must later be
+	// released during the same asynchronous shutdown path.
 	for (size_t i = 0; i < MAX_OUTPUT_VIDEO_ENCODERS; ++i) {
 		auto *borrowed = obs_output_get_video_encoder2(output, i);
 		if (!borrowed)
 			continue;
-		if (auto *reference = obs_encoder_get_ref(borrowed))
-			resources.encoders.push_back(reference);
+		if (auto *weak = obs_encoder_get_weak_encoder(borrowed))
+			resources.encoders.push_back(weak);
 	}
 }
 
 static bool EbcEncodersStillActive(const DeferredEbcResources &resources)
 {
-	// If no encoder could be captured, we cannot prove the canvas is unused.
+	// If no encoder could be observed, we cannot prove the canvas is unused.
 	if (resources.encoders.empty())
 		return true;
-	for (auto *encoder : resources.encoders) {
-		if (encoder && obs_encoder_active(encoder))
+
+	for (auto *weak : resources.encoders) {
+		if (!weak)
+			continue;
+		auto *encoder = obs_weak_encoder_get_encoder(weak);
+		if (!encoder)
+			continue;
+		const bool active = obs_encoder_active(encoder);
+		obs_encoder_release(encoder);
+		if (active)
 			return true;
 	}
 	return false;
@@ -79,12 +91,13 @@ static bool TryReleaseEbcResources(DeferredEbcResources &resources)
 		ReleaseTwitchEnhancedBroadcastingOutput(resources.output);
 		resources.output = nullptr;
 	}
-	// The group owns encoder references. Drop it while our explicit encoder
-	// refs and the canvas are still alive, then release those refs and canvas.
+	// The EBC output and group own the encoders' strong references. Once all
+	// tracked encoders are inactive, release those owners and only then release
+	// our weak observers; do not manually release encoder objects here.
 	resources.group.reset();
-	for (auto *encoder : resources.encoders) {
-		if (encoder)
-			obs_encoder_release(encoder);
+	for (auto *weak : resources.encoders) {
+		if (weak)
+			obs_weak_encoder_release(weak);
 	}
 	resources.encoders.clear();
 	resources.canvas.reset();
