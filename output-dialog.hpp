@@ -58,6 +58,7 @@ private:
 	bool verticalCanvasTarget = false;
 	bool tiktokTarget = false;
 	bool twitchEnhancedBroadcasting = false;
+	QString twitchEbcPreset = QStringLiteral("auto");
 	obs_data_t *tiktokSettings = nullptr;
 
 	bool ConfigureVerticalTikTok(QWidget *parent);
@@ -74,5 +75,6 @@ public:
 	QString outputKey;
 	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget; }
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
+	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
 };

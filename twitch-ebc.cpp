@@ -37,6 +37,14 @@ bool EqualsCaseInsensitive(const char *left, const char *right)
 	return left && right && QString::fromUtf8(left).compare(QString::fromUtf8(right), Qt::CaseInsensitive) == 0;
 }
 
+bool IsValidNvencPreset(const char *preset)
+{
+	return EqualsCaseInsensitive(preset, "p1") || EqualsCaseInsensitive(preset, "p2") ||
+	       EqualsCaseInsensitive(preset, "p3") || EqualsCaseInsensitive(preset, "p4") ||
+	       EqualsCaseInsensitive(preset, "p5") || EqualsCaseInsensitive(preset, "p6") ||
+	       EqualsCaseInsensitive(preset, "p7");
+}
+
 size_t CurlWriteCallback(char *data, size_t size, size_t count, void *user_data)
 {
 	const size_t bytes = size * count;
@@ -404,7 +412,7 @@ void ReleaseTwitchEnhancedBroadcastingOutput(obs_output_t *output)
 }
 
 bool CreateTwitchEnhancedBroadcastingOutput(const char *output_name, const char *stream_server,
-					    const char *stream_key, obs_canvas_t *vertical_canvas,
+					    const char *stream_key, obs_canvas_t *vertical_canvas, const char *preset_override,
 					    obs_output_t **output, TwitchEbcEncoderGroup &encoder_group, QString &error)
 {
 	if (!output || !stream_server || !stream_key || !stream_key[0]) {
@@ -412,6 +420,16 @@ bool CreateTwitchEnhancedBroadcastingOutput(const char *output_name, const char 
 		return false;
 	}
 	*output = nullptr;
+
+	const bool valid_preset_override = IsValidNvencPreset(preset_override);
+	if (preset_override && preset_override[0] && !EqualsCaseInsensitive(preset_override, "auto") &&
+	    !valid_preset_override) {
+		blog(LOG_WARNING, "[Aitum EBC] Ignoring invalid global NVENC preset override '%s'; using Twitch-negotiated presets",
+		     preset_override);
+	}
+	const std::string preset_override_value = valid_preset_override
+		? QString::fromUtf8(preset_override).toLower().toStdString()
+		: std::string();
 
 	// Keep the canvas references alive while Twitch's configuration is requested
 	// and the matching per-canvas encoders are created.
@@ -612,6 +630,21 @@ bool CreateTwitchEnhancedBroadcastingOutput(const char *output_name, const char 
 		obs_data_t *encoder_settings = obs_data_get_obj(encoder_config, "settings");
 		if (!encoder_settings) encoder_settings = obs_data_create();
 		obs_data_set_bool(encoder_settings, "disable_scenecut", true);
+
+		// Keep Twitch's negotiated preset unless the user has selected a global
+		// override. Apply that override only to NVENC video encoders.
+		const char *negotiated_preset_value = obs_data_get_string(encoder_settings, "preset");
+		const std::string negotiated_preset = negotiated_preset_value ? negotiated_preset_value : "";
+		const bool is_nvenc_encoder =
+			QString::fromUtf8(encoder_type).contains(QStringLiteral("nvenc"), Qt::CaseInsensitive);
+		const bool preset_override_applied = valid_preset_override && is_nvenc_encoder;
+		if (preset_override_applied) {
+			obs_data_set_string(encoder_settings, "preset", preset_override_value.c_str());
+		} else if (valid_preset_override && !is_nvenc_encoder) {
+			blog(LOG_WARNING, "[Aitum EBC] Encoder[%zu] type='%s' is not NVENC; global NVENC preset override was not applied",
+			     i, encoder_type);
+		}
+
 		std::string encoder_name = "aitum_twitch_ebc_video_";
 		encoder_name += std::to_string(i);
 		encoder_name += "_";
@@ -656,8 +689,15 @@ bool CreateTwitchEnhancedBroadcastingOutput(const char *output_name, const char 
 		}
 		const uint32_t width = (uint32_t)obs_data_get_int(encoder_config, "width");
 		const uint32_t height = (uint32_t)obs_data_get_int(encoder_config, "height");
+		const std::string applied_preset = preset_override_applied ? preset_override_value : negotiated_preset;
+		const char *negotiated_for_log = negotiated_preset.empty() ? "(not supplied)" : negotiated_preset.c_str();
+		const char *applied_for_log = applied_preset.empty() ? "(OBS default)" : applied_preset.c_str();
 		blog(LOG_INFO, "[Aitum EBC] Encoder[%zu] -> canvas[%zu] '%s', %ux%u",
 		     i, canvas_index, obs_canvas_get_name(encoder_canvas), width, height);
+		blog(LOG_INFO,
+		     "[Aitum EBC] Encoder[%zu] NVENC preset: Twitch negotiated='%s'; applied='%s' (%s)",
+		     i, negotiated_for_log, applied_for_log,
+		     preset_override_applied ? "global override" : "Twitch/default");
 		obs_encoder_set_video(encoder, encoder_video);
 		if (!width || !height) {
 			obs_encoder_release(encoder);
