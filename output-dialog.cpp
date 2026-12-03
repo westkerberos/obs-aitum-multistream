@@ -304,7 +304,7 @@ OutputDialog::OutputDialog(QDialog *parent, QStringList _otherNames, bool _verti
 	//
 	setModal(true);
 	setContentsMargins(0, 0, 0, 0);
-	setFixedSize(650, verticalCanvasTarget ? 480 : 400);
+	setFixedSize(650, verticalCanvasTarget ? 500 : 470);
 
 	stackedWidget = new QStackedWidget;
 
@@ -364,6 +364,15 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 	outputServer = server;
 	outputKey = key;
 	twitchEnhancedBroadcasting = existingSettings && obs_data_get_bool(existingSettings, "twitch_enhanced_broadcasting");
+	if (existingSettings) {
+		const QString savedPreset = QString::fromUtf8(obs_data_get_string(existingSettings, "twitch_ebc_preset"));
+		if (savedPreset == QStringLiteral("auto") || savedPreset == QStringLiteral("p1") ||
+		    savedPreset == QStringLiteral("p2") || savedPreset == QStringLiteral("p3") ||
+		    savedPreset == QStringLiteral("p4") || savedPreset == QStringLiteral("p5") ||
+		    savedPreset == QStringLiteral("p6") || savedPreset == QStringLiteral("p7")) {
+			twitchEbcPreset = savedPreset;
+		}
+	}
 	if (verticalCanvasTarget) {
 		tiktokSettings = obs_data_create();
 		if (existingSettings)
@@ -378,7 +387,7 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 	//
 	setModal(true);
 	setContentsMargins(0, 0, 0, 0);
-	setFixedSize(650, 400);
+	setFixedSize(650, 470);
 
 	auto layout = new QVBoxLayout();
 
@@ -841,10 +850,34 @@ QWidget *OutputDialog::WizardInfoTwitch(bool edit)
 	auto enhancedBroadcasting = new QCheckBox(QString::fromUtf8(obs_module_text("TwitchEnhancedBroadcasting")));
 	enhancedBroadcasting->setChecked(twitchEnhancedBroadcasting);
 	enhancedBroadcasting->setToolTip(QString::fromUtf8(obs_module_text("TwitchEnhancedBroadcastingInfo")));
-	connect(enhancedBroadcasting, &QCheckBox::toggled, [this](bool enabled) {
+
+	auto ebcPreset = new QComboBox;
+	ebcPreset->setMinimumHeight(30);
+	ebcPreset->setStyleSheet("padding: 4px 8px;");
+	ebcPreset->addItem(QString::fromUtf8(obs_module_text("TwitchEbcPresetAuto")), QStringLiteral("auto"));
+	for (int preset = 1; preset <= 7; ++preset) {
+		const QString value = QStringLiteral("p%1").arg(preset);
+		ebcPreset->addItem(value.toUpper(), value);
+	}
+	int ebcPresetIndex = ebcPreset->findData(twitchEbcPreset);
+	if (ebcPresetIndex < 0) {
+		twitchEbcPreset = QStringLiteral("auto");
+		ebcPresetIndex = 0;
+	}
+	ebcPreset->setCurrentIndex(ebcPresetIndex);
+	ebcPreset->setEnabled(twitchEnhancedBroadcasting);
+
+	connect(enhancedBroadcasting, &QCheckBox::toggled, [this, ebcPreset](bool enabled) {
 		twitchEnhancedBroadcasting = enabled;
+		ebcPreset->setEnabled(enabled);
 	});
+	connect(ebcPreset, &QComboBox::currentIndexChanged, [this, ebcPreset](int) {
+		twitchEbcPreset = ebcPreset->currentData().toString();
+	});
+
 	formLayout->addRow(QString(), enhancedBroadcasting);
+	formLayout->addRow(generateFormLabel("TwitchEbcPreset"), ebcPreset);
+	formLayout->addWidget(generateInfoLabel("TwitchEbcPresetInfo"));
 
 	contentLayout->addLayout(formLayout);
 

@@ -949,7 +949,8 @@ bool MultistreamDock::StartOutput(obs_data_t *settings, QPushButton *streamButto
 		obs_output_t *ebc_output = nullptr;
 		TwitchEbcEncoderGroup encoder_group;
 		QString ebc_error;
-		if (!CreateTwitchEnhancedBroadcastingOutput(name, server, key, vertical_canvas.get(),
+		const char *preset_override = obs_data_get_string(settings, "twitch_ebc_preset");
+		if (!CreateTwitchEnhancedBroadcastingOutput(name, server, key, vertical_canvas.get(), preset_override,
 						     &ebc_output, encoder_group, ebc_error)) {
 			QMessageBox::warning(this, QStringLiteral("Twitch Enhanced Broadcasting"), ebc_error);
 			return false;
