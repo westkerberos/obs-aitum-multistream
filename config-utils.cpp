@@ -89,13 +89,14 @@ QIcon ConfigUtils::getPlatformIconFromEndpoint(QString endpoint)
 		return QIcon(":/aitum/media/kick.png");
 	} else if (endpoint.contains(QString::fromUtf8(".tiktokcdn"))) { // tiktok
 		return QIcon(":/aitum/media/tiktok.png");
-	} else if (endpoint.contains(QString::fromUtf8(".pscp.tv"))) { // twitter
+	} else if (endpoint.contains(QString::fromUtf8(".pscp.tv")) ||
+		   endpoint.contains(QString::fromUtf8(".live.x.com"))) { // twitter
 		return QIcon(":/aitum/media/twitter.png");
-	} else if (endpoint.contains(QString::fromUtf8("livepush.trovo.live"))) { // trovo
-		return QIcon(":/aitum/media/trovo.png");
 	} else if (endpoint.contains(QString::fromUtf8(".facebook.com")) ||
 		   endpoint.contains(QString::fromUtf8(".fbcdn.net"))) { // facebook
 		return QIcon(":/aitum/media/facebook.png");
+	} else if (endpoint.contains(QString::fromUtf8(".vimeo.com"))) { // vimeo
+		return QIcon(":/aitum/media/vimeo.png");
 	} else { // unknown
 		return QIcon(":/aitum/media/unknown.png");
 	}

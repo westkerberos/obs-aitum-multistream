@@ -177,7 +177,6 @@ bool obs_module_load(void)
 		url += pguid;
 	}
 
-
 	version_update_info =
 		update_info_create_single("[Aitum Multistream]", "OBS", url.c_str(), version_info_downloaded, nullptr);
 	return true;
@@ -190,7 +189,7 @@ void obs_module_post_load()
 		if (multistream_dock) {
 			multistream_dock->deleteLater();
 		}
-	}else if (multistream_dock) {
+	} else if (multistream_dock) {
 		multistream_dock->LoadVerticalOutputs(true);
 		multistream_dock->LoadWebsocket();
 	}
@@ -781,6 +780,35 @@ void MultistreamDock::LoadSettingsFile()
 		bfree(profile);
 		return;
 	}
+	const char *duplicate = nullptr;
+	auto profile_config = obs_frontend_get_profile_config();
+	if (profile_config) {
+		auto profile_name = config_get_string(profile_config, "AitumMultistream", "ProfileName");
+		if (current_config && profile_name && strcmp(obs_data_get_string(current_config, "name"), profile_name) == 0) {
+			char **profiles = obs_frontend_get_profiles();
+			size_t index = 0;
+			char *value = nullptr;
+			do {
+				value = profiles[index];
+				if (value && strcmp(value, profile_name) == 0) {
+					duplicate = profile_name;
+				}
+				index++;
+			} while (value);
+			bfree(profiles);
+			if (!duplicate) {
+				obs_data_set_string(current_config, "name", profile);
+				bfree(profile);
+				blog(LOG_INFO, "[Aitum Multistream] rename profile '%s' to '%s'", profile_name, profile);
+				return;
+			}
+		}
+		if (!duplicate && (!profile_name || strcmp(profile_name, profile) != 0)) {
+			config_set_string(profile_config, "AitumMultistream", "ProfileName", profile);
+			config_save(profile_config);
+		}
+	}
+
 	obs_data_release(current_config);
 	current_config = nullptr;
 	char *path = obs_module_config_path("config.json");
@@ -809,6 +837,15 @@ void MultistreamDock::LoadSettingsFile()
 		auto name = obs_data_get_string(t, "name");
 		if (strcmp(profile, name) == 0) {
 			pd = t;
+			break;
+		}
+		if (duplicate && strcmp(duplicate, name) == 0) {
+			pd = obs_data_create();
+			obs_data_apply(pd, t);
+			obs_data_release(t);
+			obs_data_set_string(pd, "name", profile);
+			obs_data_array_push_back(profiles, pd);
+			blog(LOG_INFO, "[Aitum Multistream] duplicate profile '%s' to '%s'", duplicate, profile);
 			break;
 		}
 		obs_data_release(t);
@@ -2119,3 +2156,4 @@ void AspectRatioPixmapLabel::resizeEvent(QResizeEvent *e)
 		QLabel::setPixmap(scaledPixmap());
 	}
 }
+

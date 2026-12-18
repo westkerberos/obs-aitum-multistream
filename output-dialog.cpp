@@ -1,23 +1,24 @@
 #include "output-dialog.hpp"
 
+#include "obs-module.h"
+#include "stream-key-input.hpp"
+#include "util/platform.h"
+#include <obs-frontend-api.h>
+#include <obs.h>
+#include <QAbstractButton>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialog>
-#include <QVBoxLayout>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QStackedWidget>
-#include <QPushButton>
-#include <QAbstractButton>
-#include <QToolButton>
-#include <QFormLayout>
-#include <QComboBox>
 #include <QLineEdit>
-#include <QSizePolicy>
-#include "obs-module.h"
-#include <obs.h>
 #include <QMessageBox>
-#include "util/platform.h"
-#include "stream-key-input.hpp"
+#include <QPushButton>
+#include <QSizePolicy>
+#include <QStackedWidget>
+#include <QToolButton>
+#include <QVBoxLayout>
 
 // Reset output values, e.g. when user hits the back button
 void OutputDialog::resetOutputs()
@@ -47,7 +48,13 @@ void OutputDialog::validateOutputs(QPushButton *confirmButton)
 		: QString();
 	const bool dynamicTikTok = verticalCanvasTarget && tiktokTarget &&
 		!method.isEmpty() && method != "custom";
-	confirmButton->setEnabled(dynamicTikTok || (!outputServer.isEmpty() && !outputKey.isEmpty()));
+	const bool keylessProtocol = outputServer.contains("whip", Qt::CaseInsensitive) ||
+		outputServer.startsWith("srt://", Qt::CaseInsensitive) ||
+		outputServer.startsWith("rist://", Qt::CaseInsensitive);
+	const bool validServer = !outputServer.isEmpty();
+	const bool validKey = !outputKey.isEmpty() || keylessProtocol;
+
+	confirmButton->setEnabled(dynamicTikTok || (validServer && validKey));
 }
 
 // Helper for generating info QLabels
@@ -119,12 +126,15 @@ QComboBox *OutputDialog::generateOutputServerCombo(std::string service, QPushBut
 	combo->setMinimumHeight(30);
 	combo->setStyleSheet("padding: 4px 8px;");
 
+	obs_data_t *rawOptions = nullptr;
+
 	if (service == "Twitch") {
 		auto twitch_cache = obs_module_get_config_path(obs_get_module("rtmp-services"), "twitch_ingests.json");
 		if (twitch_cache) {
 			auto json = obs_data_create_from_json_file(twitch_cache);
 			bfree(twitch_cache);
-			combo->addItem(QString::fromUtf8("Default"), QString::fromUtf8("rtmp://live.twitch.tv/app"));
+			combo->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Default")),
+				       QString::fromUtf8("rtmp://live.twitch.tv/app"));
 			auto ingests = obs_data_get_array(json, "ingests");
 			obs_data_array_enum(
 				ingests,
@@ -138,9 +148,15 @@ QComboBox *OutputDialog::generateOutputServerCombo(std::string service, QPushBut
 			obs_data_array_release(ingests);
 			obs_data_release(json);
 		}
+	} else if (service == "Twitter") {
+		combo->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Default")),
+			       QString::fromUtf8("rtmps://a.live.x.com/x"));
+		//rawOptions = getService("X");
 	}
 
-	auto rawOptions = getService(service);
+	if (!rawOptions) {
+		rawOptions = getService(service);
+	}
 
 	// turn raw options into actual selectable options
 	if (rawOptions != nullptr) {
@@ -149,7 +165,9 @@ QComboBox *OutputDialog::generateOutputServerCombo(std::string service, QPushBut
 
 		for (size_t idx = 0; idx < totalServers; idx++) {
 			auto item = obs_data_array_item(servers, idx);
-			combo->addItem(obs_data_get_string(item, "name"), obs_data_get_string(item, "url"));
+			auto name = obs_data_get_string(item, "name");
+			auto url = obs_data_get_string(item, "url");
+			combo->addItem(name, url);
 		}
 	}
 
@@ -319,7 +337,7 @@ OutputDialog::OutputDialog(QDialog *parent, QStringList _otherNames, bool _verti
 	stackedWidget->addWidget(WizardInfoTwitter());
 	stackedWidget->addWidget(WizardInfoUnknown());
 	stackedWidget->addWidget(WizardInfoTwitch());
-	stackedWidget->addWidget(WizardInfoTrovo());
+	stackedWidget->addWidget(WizardInfoVimeo());
 	stackedWidget->addWidget(WizardInfoTikTok());
 	stackedWidget->addWidget(WizardInfoFacebook());
 
@@ -406,10 +424,9 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 		layout->addWidget(WizardInfoKick(true));
 	} else if (outputServer.contains(QString::fromUtf8(".tiktokcdn-"))) { // tiktok
 		layout->addWidget(WizardInfoTikTok(true));
-	} else if (outputServer.contains(QString::fromUtf8(".pscp.tv"))) { // twitter
+	} else if (outputServer.contains(QString::fromUtf8(".pscp.tv")) ||
+		   outputServer.contains(QString::fromUtf8(".live.x.com"))) { // twitter
 		layout->addWidget(WizardInfoTwitter(true));
-	} else if (outputServer.contains(QString::fromUtf8("livepush.trovo.live"))) { // trovo
-		layout->addWidget(WizardInfoTrovo(true));
 	} else if (outputServer.contains(QString::fromUtf8(".fbcdn.net")) ||
 		   outputServer.contains(QString::fromUtf8(".facebook.com"))) { // facebook
 		layout->addWidget(WizardInfoFacebook(true));
@@ -463,9 +480,9 @@ QWidget *OutputDialog::WizardServicePage()
 	// row 2
 	auto rowTwo = new QHBoxLayout;
 
-	rowTwo->addWidget(selectionButton("Trovo", platformIconTrovo, 6));
 	rowTwo->addWidget(selectionButton("X (Twitter)", platformIconTwitter, 3));
 	rowTwo->addWidget(selectionButton("Kick", platformIconKick, 1));
+	rowTwo->addWidget(selectionButton("Vimeo", platformIconVimeo, 6));
 	rowTwo->addWidget(selectionButton(obs_module_text("OtherService"), platformIconUnknown, 4));
 
 	selectionLayout->addLayout(rowTwo);
@@ -918,123 +935,8 @@ QWidget *OutputDialog::WizardInfoTwitch(bool edit)
 	return page;
 }
 
-QWidget *OutputDialog::WizardInfoTrovo(bool edit)
-{
-	auto page = new QWidget(this);
-	page->setStyleSheet("padding: 0px; margin: 0px;");
-
-	// Layout
-	auto pageLayout = new QVBoxLayout;
-	pageLayout->setSpacing(12);
-
-	// Heading
-	auto title = new QLabel(QString::fromUtf8(obs_module_text("TrovoServiceInfo")));
-	title->setWordWrap(true);
-	title->setTextFormat(Qt::RichText);
-	pageLayout->addWidget(title);
-
-	// Content
-	auto contentLayout = new QVBoxLayout;
-
-	// Confirm button - initialised here so we can set state in form input connects
-	auto confirmButton = generateButton(QString(obs_module_text(edit ? "SaveOutput" : "CreateOutput")));
-
-	// Form
-	auto formLayout = new QFormLayout;
-	formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-	formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
-	formLayout->setSpacing(12);
-
-	// Output name
-	auto outputNameField = generateOutputNameField("TrovoOutput", confirmButton, edit);
-	formLayout->addRow(generateFormLabel("OutputName"), outputNameField);
-
-	// Server field
-	auto serverSelection = generateOutputServerField(confirmButton, true, edit);
-	serverSelection->setText("rtmp://livepush.trovo.live/live/");
-
-	formLayout->addRow(generateFormLabel("TrovoServer"), serverSelection);
-
-	// Server info
-	formLayout->addWidget(generateInfoLabel("TrovoServerInfo"));
-
-	// Server key
-	auto outputKeyField = generateOutputKeyField(confirmButton, edit);
-	formLayout->addRow(generateFormLabel("TrovoStreamKey"), outputKeyField);
-
-	// Server key info
-	formLayout->addWidget(generateInfoLabel("TrovoStreamKeyInfo"));
-
-	contentLayout->addLayout(formLayout);
-
-	// spacing
-	auto spacer = new QSpacerItem(1, 20, QSizePolicy::Minimum, QSizePolicy::MinimumExpanding);
-	contentLayout->addSpacerItem(spacer);
-
-	pageLayout->addLayout(contentLayout);
-
-	// back button
-	auto serviceButton = edit ? nullptr : generateBackButton();
-
-	// Controls layout
-	auto controlsLayout = generateWizardButtonLayout(confirmButton, serviceButton, edit);
-
-	// confirm button (initialised above so we can set state)
-	connect(confirmButton, &QPushButton::clicked, [this] { acceptOutputs(); });
-
-	// Hook it all together
-	pageLayout->addLayout(controlsLayout, 1);
-	page->setLayout(pageLayout);
-
-	// Defaults for when we're changed to
-	if (!edit) {
-		connect(stackedWidget, &QStackedWidget::currentChanged,
-			[this, outputNameField, serverSelection, outputKeyField, confirmButton] {
-				if (stackedWidget->currentIndex() == 6) {
-					outputName = outputNameField->text();
-					outputServer = serverSelection->text();
-					outputKey = outputKeyField->text();
-					validateOutputs(confirmButton);
-				}
-			});
-	}
-
-	return page;
-}
-
-bool OutputDialog::ConfigureVerticalTikTok(QWidget *parent)
-{
-	if (!verticalCanvasTarget || !tiktokSettings)
-		return false;
-
-	auto *handler = obs_get_proc_handler();
-	if (!handler) {
-		QMessageBox::warning(parent, "TikTok", "Aitum Vertical Canvas is not available.");
-		return false;
-	}
-
-	calldata_t cd;
-	calldata_init(&cd);
-	const QByteArray outputNameBytes = outputName.toUtf8();
-	calldata_set_ptr(&cd, "parent", parent);
-	calldata_set_ptr(&cd, "settings", tiktokSettings);
-	calldata_set_string(&cd, "name", outputNameBytes.constData());
-	const bool called = proc_handler_call(handler, "aitum_vertical_configure_tiktok_output", &cd);
-	const bool accepted = called && calldata_bool(&cd, "accepted");
-	calldata_free(&cd);
-
-	if (!called) {
-		QMessageBox::warning(parent, "TikTok",
-			"Aitum Vertical Canvas is outdated or does not expose the TikTok configuration dialog. Update Vertical Canvas first.");
-	}
-	return accepted;
-}
-
 QWidget *OutputDialog::WizardInfoTikTok(bool edit)
 {
-	if (verticalCanvasTarget)
-		return WizardInfoVerticalTikTok(edit);
-
 	auto page = new QWidget(this);
 	page->setStyleSheet("padding: 0px; margin: 0px;");
 
@@ -1104,6 +1006,123 @@ QWidget *OutputDialog::WizardInfoTikTok(bool edit)
 		connect(stackedWidget, &QStackedWidget::currentChanged,
 			[this, outputNameField, serverSelection, outputKeyField, confirmButton] {
 				if (stackedWidget->currentIndex() == 7) {
+					outputName = outputNameField->text();
+					outputServer = serverSelection->text();
+					outputKey = outputKeyField->text();
+					validateOutputs(confirmButton);
+				}
+			});
+	}
+
+	return page;
+}
+
+bool OutputDialog::ConfigureVerticalTikTok(QWidget *parent)
+{
+	if (!verticalCanvasTarget || !tiktokSettings)
+		return false;
+
+	auto *handler = obs_get_proc_handler();
+	if (!handler) {
+		QMessageBox::warning(parent, "TikTok", "Aitum Vertical Canvas is not available.");
+		return false;
+	}
+
+	calldata_t cd;
+	calldata_init(&cd);
+	const QByteArray outputNameBytes = outputName.toUtf8();
+	calldata_set_ptr(&cd, "parent", parent);
+	calldata_set_ptr(&cd, "settings", tiktokSettings);
+	calldata_set_string(&cd, "name", outputNameBytes.constData());
+	const bool called = proc_handler_call(handler, "aitum_vertical_configure_tiktok_output", &cd);
+	const bool accepted = called && calldata_bool(&cd, "accepted");
+	calldata_free(&cd);
+
+	if (!called) {
+		QMessageBox::warning(parent, "TikTok",
+			"Aitum Vertical Canvas is outdated or does not expose the TikTok configuration dialog. Update Vertical Canvas first.");
+	}
+	return accepted;
+}
+
+QWidget *OutputDialog::WizardInfoFacebook(bool edit)
+{
+	if (verticalCanvasTarget)
+		return WizardInfoVerticalTikTok(edit);
+
+	auto page = new QWidget(this);
+	page->setStyleSheet("padding: 0px; margin: 0px;");
+
+	// Layout
+	auto pageLayout = new QVBoxLayout;
+	pageLayout->setSpacing(12);
+
+	// Heading
+	auto title = new QLabel(QString::fromUtf8(obs_module_text("FacebookServiceInfo")));
+	title->setWordWrap(true);
+	title->setTextFormat(Qt::RichText);
+	pageLayout->addWidget(title);
+
+	// Content
+	auto contentLayout = new QVBoxLayout;
+
+	// Confirm button - initialised here so we can set state in form input connects
+	auto confirmButton = generateButton(QString(obs_module_text(edit ? "SaveOutput" : "CreateOutput")));
+
+	// Form
+	auto formLayout = new QFormLayout;
+	formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+	formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
+	formLayout->setSpacing(12);
+
+	// Output name
+	auto outputNameField = generateOutputNameField("FacebookOutput", confirmButton, edit);
+	formLayout->addRow(generateFormLabel("OutputName"), outputNameField);
+
+	// Server field
+	auto serverSelection = generateOutputServerField(confirmButton, false, edit);
+	if (!edit) {
+		serverSelection->setText("rtmps://rtmp-api.facebook.com:443/rtmp/");
+	}
+
+	formLayout->addRow(generateFormLabel("FacebookServer"), serverSelection);
+
+	// Server info
+	formLayout->addWidget(generateInfoLabel("FacebookServerInfo"));
+
+	// Server key
+	auto outputKeyField = generateOutputKeyField(confirmButton, edit);
+	formLayout->addRow(generateFormLabel("FacebookStreamKey"), outputKeyField);
+
+	// Server key info
+	formLayout->addWidget(generateInfoLabel("FacebookStreamKeyInfo"));
+
+	contentLayout->addLayout(formLayout);
+
+	// spacing
+	auto spacer = new QSpacerItem(1, 20, QSizePolicy::Minimum, QSizePolicy::MinimumExpanding);
+	contentLayout->addSpacerItem(spacer);
+
+	pageLayout->addLayout(contentLayout);
+
+	// back button
+	auto serviceButton = edit ? nullptr : generateBackButton();
+
+	// Controls layout
+	auto controlsLayout = generateWizardButtonLayout(confirmButton, serviceButton, edit);
+
+	// confirm button (initialised above so we can set state)
+	connect(confirmButton, &QPushButton::clicked, [this] { acceptOutputs(); });
+
+	// Hook it all together
+	pageLayout->addLayout(controlsLayout, 1);
+	page->setLayout(pageLayout);
+
+	// Defaults for when we're changed to
+	if (!edit) {
+		connect(stackedWidget, &QStackedWidget::currentChanged,
+			[this, outputNameField, serverSelection, outputKeyField, confirmButton] {
+				if (stackedWidget->currentIndex() == 8) {
 					outputName = outputNameField->text();
 					outputServer = serverSelection->text();
 					outputKey = outputKeyField->text();
@@ -1252,7 +1271,7 @@ QWidget *OutputDialog::WizardInfoVerticalTikTok(bool edit)
 	return page;
 }
 
-QWidget *OutputDialog::WizardInfoFacebook(bool edit)
+QWidget *OutputDialog::WizardInfoVimeo(bool edit)
 {
 	auto page = new QWidget(this);
 	page->setStyleSheet("padding: 0px; margin: 0px;");
@@ -1262,9 +1281,7 @@ QWidget *OutputDialog::WizardInfoFacebook(bool edit)
 	pageLayout->setSpacing(12);
 
 	// Heading
-	auto title = new QLabel(QString::fromUtf8(obs_module_text("FacebookServiceInfo")));
-	title->setWordWrap(true);
-	title->setTextFormat(Qt::RichText);
+	auto title = new QLabel(QString::fromUtf8(obs_module_text("VimeoServiceInfo")));
 	pageLayout->addWidget(title);
 
 	// Content
@@ -1280,25 +1297,22 @@ QWidget *OutputDialog::WizardInfoFacebook(bool edit)
 	formLayout->setSpacing(12);
 
 	// Output name
-	auto outputNameField = generateOutputNameField("FacebookOutput", confirmButton, edit);
+	auto outputNameField = generateOutputNameField("VimeoOutput", confirmButton, edit);
 	formLayout->addRow(generateFormLabel("OutputName"), outputNameField);
 
-	// Server field
-	auto serverSelection = generateOutputServerField(confirmButton, false, edit);
-	if (!edit)
-		serverSelection->setText("rtmps://rtmp-api.facebook.com:443/rtmp/");
-
-	formLayout->addRow(generateFormLabel("FacebookServer"), serverSelection);
+	// Server selection
+	auto serverSelection = generateOutputServerCombo("Vimeo", confirmButton, edit);
+	formLayout->addRow(generateFormLabel("VimeoServer"), serverSelection);
 
 	// Server info
-	formLayout->addWidget(generateInfoLabel("FacebookServerInfo"));
+	formLayout->addWidget(generateInfoLabel("VimeoServerInfo"));
 
 	// Server key
 	auto outputKeyField = generateOutputKeyField(confirmButton, edit);
-	formLayout->addRow(generateFormLabel("FacebookStreamKey"), outputKeyField);
+	formLayout->addRow(generateFormLabel("VimeoStreamKey"), outputKeyField);
 
 	// Server key info
-	formLayout->addWidget(generateInfoLabel("FacebookStreamKeyInfo"));
+	formLayout->addWidget(generateInfoLabel("VimeoStreamKeyInfo"));
 
 	contentLayout->addLayout(formLayout);
 
@@ -1325,9 +1339,9 @@ QWidget *OutputDialog::WizardInfoFacebook(bool edit)
 	if (!edit) {
 		connect(stackedWidget, &QStackedWidget::currentChanged,
 			[this, outputNameField, serverSelection, outputKeyField, confirmButton] {
-				if (stackedWidget->currentIndex() == 8) {
+				if (stackedWidget->currentIndex() == 6) {
 					outputName = outputNameField->text();
-					outputServer = serverSelection->text();
+					outputServer = serverSelection->currentData().toString();
 					outputKey = outputKeyField->text();
 					validateOutputs(confirmButton);
 				}
@@ -1336,3 +1350,4 @@ QWidget *OutputDialog::WizardInfoFacebook(bool edit)
 
 	return page;
 }
+
