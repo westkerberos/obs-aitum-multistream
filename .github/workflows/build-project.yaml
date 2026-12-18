@@ -3,10 +3,10 @@ on:
   workflow_call:
     inputs:
       windowsOnly:
-        description: Build only the Windows target when called by this fork's workflows
+        description: Build only the Windows x64 target; all other architectures and operating systems are out of scope for WEST Gaming
         required: false
         type: boolean
-        default: false
+        default: true
     outputs:
       pluginName:
         description: Project name detected by parsing build spec file
