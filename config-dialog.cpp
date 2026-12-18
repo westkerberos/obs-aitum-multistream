@@ -250,6 +250,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_string(s, "stream_server", outputDialog->outputServer.toUtf8().constData());
 			obs_data_set_string(s, "stream_key", outputDialog->outputKey.toUtf8().constData());
 			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
+			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 
 			obs_data_array_push_back(outputs, s);
 			AddServer(mainOutputsLayout, s, outputs);
@@ -340,6 +341,8 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_string(s, "name", outputDialog->outputName.toUtf8().constData());
 			obs_data_set_string(s, "stream_server", outputDialog->outputServer.toUtf8().constData());
 			obs_data_set_string(s, "stream_key", outputDialog->outputKey.toUtf8().constData());
+			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
+			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 			if (outputDialog->IsVerticalTikTokTarget()) {
 				obs_data_set_bool(s, "tiktok_target", true);
 				if (outputDialog->TikTokSettings())
@@ -1040,6 +1043,7 @@ void OBSBasicSettings::AddServer(QFormLayout *outputsLayout, obs_data_t *setting
 			obs_data_set_string(settings, "stream_server", outputDialog->outputServer.toUtf8().constData());
 			obs_data_set_string(settings, "stream_key", outputDialog->outputKey.toUtf8().constData());
 			obs_data_set_bool(settings, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
+			obs_data_set_string(settings, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 
 			// Reload
 			LoadSettings(main_settings);

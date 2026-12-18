@@ -23,7 +23,7 @@ private:
 	QWidget *WizardInfoTwitter(bool edit = false);
 	QWidget *WizardInfoUnknown(bool edit = false);
 	QWidget *WizardInfoTwitch(bool edit = false);
-	QWidget *WizardInfoTrovo(bool edit = false);
+	QWidget *WizardInfoVimeo(bool edit = false);
 	QWidget *WizardInfoTikTok(bool edit = false);
 	QWidget *WizardInfoFacebook(bool edit = false);
 
@@ -33,7 +33,7 @@ private:
 	QIcon platformIconKick = QIcon(":/aitum/media/kick.png");
 	QIcon platformIconTikTok = QIcon(":/aitum/media/tiktok.png");
 	QIcon platformIconTwitter = QIcon(":/aitum/media/twitter.png");
-	QIcon platformIconTrovo = QIcon(":/aitum/media/trovo.png");
+	QIcon platformIconVimeo = QIcon(":/aitum/media/vimeo.png");
 	QIcon platformIconFacebook = QIcon(":/aitum/media/facebook.png");
 	QIcon platformIconUnknown = QIcon(":/aitum/media/unknown.png");
 
@@ -58,6 +58,7 @@ private:
 	bool verticalCanvasTarget = false;
 	bool tiktokTarget = false;
 	bool twitchEnhancedBroadcasting = false;
+	QString twitchEbcPreset = QStringLiteral("auto");
 	obs_data_t *tiktokSettings = nullptr;
 
 	bool ConfigureVerticalTikTok(QWidget *parent);
@@ -74,5 +75,7 @@ public:
 	QString outputKey;
 	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget; }
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
+	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
 };
+
