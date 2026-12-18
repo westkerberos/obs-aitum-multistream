@@ -1,7 +1,7 @@
 {
     "dependencies": {
         "obs-studio": {
-            "version": "1.1.0",
+            "version": "33.0.3",
             "baseUrl": "https://github.com/obsproject/obs-studio/releases/download/33.0.3",
             "label": "OBS sources",
             "hashes": {
@@ -38,7 +38,7 @@
     },
     "name": "aitum-multistream",
     "displayName": "Aitum Multistream",
-    "version": "1.0.10",
+    "version": "1.1.0",
     "author": "Aitum",
     "website": "https://aitum.tv",
     "email": "support@aitum.tv",
