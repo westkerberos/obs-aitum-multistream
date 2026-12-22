@@ -1,12 +1,12 @@
 {
     "dependencies": {
         "obs-studio": {
-            "version": "33.0.1",
-            "baseUrl": "https://github.com/obsproject/obs-studio/releases/download/33.0.1",
+            "version": "33.0.3",
+            "baseUrl": "https://github.com/obsproject/obs-studio/releases/download/33.0.3",
             "label": "OBS sources",
             "hashes": {
-                "macos": "c8d3a8f69a0f17970ac0a8f2a2462f1bc4dacd324f6da0c4b408d442d4798913",
-                "windows-x64": "c8d3a8f69a0f17970ac0a8f2a2462f1bc4dacd324f6da0c4b408d442d4798913"
+                "macos": "784879e4ce0c5cc69a34bb6ae0ed7f0a7c5fad59950ba04c3b43614f1df41a0c",
+                "windows-x64": "784879e4ce0c5cc69a34bb6ae0ed7f0a7c5fad59950ba04c3b43614f1df41a0c"
             }
         },
         "prebuilt": {
