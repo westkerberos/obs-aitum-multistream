@@ -252,6 +252,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 			obs_data_set_bool(s, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
+			obs_data_set_bool(s, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
 			obs_data_set_string(s, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
 			obs_data_set_int(s, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
 			obs_data_set_int(s, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
@@ -351,6 +352,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 			obs_data_set_bool(s, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
+			obs_data_set_bool(s, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
 			obs_data_set_string(s, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
 			obs_data_set_int(s, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
 			obs_data_set_int(s, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
@@ -1059,6 +1061,7 @@ void OBSBasicSettings::AddServer(QFormLayout *outputsLayout, obs_data_t *setting
 			obs_data_set_bool(settings, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(settings, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
 			obs_data_set_bool(settings, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
+			obs_data_set_bool(settings, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
 			obs_data_set_string(settings, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
 			obs_data_set_int(settings, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
 			obs_data_set_int(settings, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
