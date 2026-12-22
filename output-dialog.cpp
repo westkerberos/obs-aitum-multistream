@@ -1283,6 +1283,12 @@ QWidget *OutputDialog::WizardInfoTwitch(bool edit)
 
 QWidget *OutputDialog::WizardInfoTikTok(bool edit)
 {
+	// The Main Canvas uses Aitum's generic RTMP TikTok page.
+	// Vertical Canvas must continue to use WEST's native TikTok editor,
+	// which configures the existing Desktop/Mobile/Streamlabs/Custom LIVE runtime.
+	if (verticalCanvasTarget)
+		return WizardInfoVerticalTikTok(edit);
+
 	auto page = new QWidget(this);
 	page->setStyleSheet("padding: 0px; margin: 0px;");
 
