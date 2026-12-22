@@ -400,8 +400,17 @@ QToolButton *OutputDialog::selectionButton(std::string title, QIcon icon, int se
 		"min-width: 110px; max-width: 110px; min-height: 90px; max-height: 90px; padding-top: 16px; font-weight: bold;");
 
 	connect(button, &QPushButton::clicked, [this, selectionStep] {
-		if (verticalCanvasTarget)
+		if (verticalCanvasTarget) {
 			tiktokTarget = selectionStep == 7;
+			instagramTarget = selectionStep == 9;
+			if (instagramTarget) {
+				// New Instagram destinations default to the negotiated Twitch
+				// track selector. The user can explicitly switch to the original
+				// shared Vertical Canvas encoder in the next page.
+				instagramEbcReuse = true;
+				instagramOriginalSharedEncoder = false;
+			}
+		}
 		stackedWidget->setCurrentIndex(selectionStep);
 	});
 
