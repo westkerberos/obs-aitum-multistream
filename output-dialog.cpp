@@ -1079,7 +1079,8 @@ QWidget *OutputDialog::WizardInfoInstagram(bool edit)
 		}
 	};
 
-	auto updateSelection = [this, trackCombo, modeCombo, confirmButton, trackRow, trackInfo, originalInfo] {
+	auto updateSelection = [this, trackCombo, modeCombo, confirmButton, trackRow, trackInfo, originalInfo,
+				outputNameField, serverSelection, outputKeyField] {
 		const bool useEbc = modeCombo->currentData().toString() == QStringLiteral("ebc");
 		instagramOriginalSharedEncoder = !useEbc;
 		instagramEbcReuse = false;
