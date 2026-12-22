@@ -543,6 +543,8 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 			name.contains("tiktok", Qt::CaseInsensitive);
 		instagramTarget = obs_data_get_bool(tiktokSettings, "instagram_target") ||
 			IsInstagramDestination(server, name);
+		if (instagramTarget)
+			tiktokTarget = false;
 	}
 
 	//
