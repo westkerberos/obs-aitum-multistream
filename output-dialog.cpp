@@ -933,7 +933,8 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 	instagramModeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeEbc")), QStringLiteral("ebc"));
 	instagramModeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeMain")), QStringLiteral("main"));
 	instagramModeCombo->setCurrentIndex(instagramMainEncoderReuse ? 1 : 0);
-	formLayout->addRow(generateFormLabel("InstagramEncoderMode"), instagramModeCombo);
+	auto instagramModeLabel = generateFormLabel("InstagramEncoderMode");
+	formLayout->addRow(instagramModeLabel, instagramModeCombo);
 
 	auto instagramEbcRow = new QWidget(page);
 	auto instagramEbcLayout = new QHBoxLayout(instagramEbcRow);
@@ -944,7 +945,8 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 	auto instagramEbcRefresh = new QPushButton(QString::fromUtf8(obs_module_text("InstagramEbcRefresh")), instagramEbcRow);
 	instagramEbcLayout->addWidget(instagramEbcCombo, 1);
 	instagramEbcLayout->addWidget(instagramEbcRefresh);
-	formLayout->addRow(generateFormLabel("InstagramEbcVideoSource"), instagramEbcRow);
+	auto instagramEbcLabel = generateFormLabel("InstagramEbcVideoSource");
+	formLayout->addRow(instagramEbcLabel, instagramEbcRow);
 
 	auto instagramEbcInfo = new QLabel(instagramEbcRow);
 	instagramEbcInfo->setWordWrap(true);
@@ -1040,11 +1042,14 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 		validateOutputs(confirmButton);
 	};
 
-	auto updateInstagramControls = [this, instagramModeCombo, instagramEbcRow, instagramEbcInfo,
-					 instagramMainInfo, instagramEbcCombo, populateInstagramEbcTracks] {
+	auto updateInstagramControls = [this, instagramModeLabel, instagramModeCombo, instagramEbcLabel,
+					 instagramEbcRow, instagramEbcInfo, instagramMainInfo,
+					 instagramEbcCombo, populateInstagramEbcTracks] {
 		const bool visible = IsInstagramDestination(outputServer, outputName);
 		const bool useMain = instagramMainEncoderReuse;
+		instagramModeLabel->setVisible(visible);
 		instagramModeCombo->setVisible(visible);
+		instagramEbcLabel->setVisible(visible && !useMain);
 		instagramEbcRow->setVisible(visible && !useMain);
 		instagramEbcInfo->setVisible(visible && !useMain);
 		instagramMainInfo->setVisible(visible && useMain);
