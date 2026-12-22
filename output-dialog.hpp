@@ -84,7 +84,7 @@ public:
 	QString outputName;
 	QString outputServer;
 	QString outputKey;
-	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget; }
+	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget && !instagramTarget; }
 	bool IsVerticalInstagramTarget() const { return verticalCanvasTarget && instagramTarget; }
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
 	QString TwitchEbcPreset() const { return twitchEbcPreset; }
