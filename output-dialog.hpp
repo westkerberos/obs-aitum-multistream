@@ -61,6 +61,7 @@ private:
 	bool twitchEnhancedBroadcasting = false;
 	QString twitchEbcPreset = QStringLiteral("auto");
 	bool instagramEbcReuse = false;
+	bool instagramMainEncoderReuse = false;
 	QString instagramEbcOutputName;
 	int instagramEbcVideoIndex = -1;
 	uint32_t instagramEbcWidth = 0;
@@ -86,6 +87,7 @@ public:
 	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
 	bool InstagramEbcReuseEnabled() const { return instagramEbcReuse; }
+	bool InstagramMainEncoderReuseEnabled() const { return instagramMainEncoderReuse; }
 	QString InstagramEbcOutputName() const { return instagramEbcOutputName; }
 	int InstagramEbcVideoIndex() const { return instagramEbcVideoIndex; }
 	uint32_t InstagramEbcWidth() const { return instagramEbcWidth; }
