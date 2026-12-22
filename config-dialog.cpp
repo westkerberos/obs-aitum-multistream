@@ -251,14 +251,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_string(s, "stream_key", outputDialog->outputKey.toUtf8().constData());
 			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
-			obs_data_set_bool(s, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
-			obs_data_set_bool(s, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
-			obs_data_set_string(s, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
-			obs_data_set_int(s, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
-			obs_data_set_int(s, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
-			obs_data_set_int(s, "instagram_ebc_height", outputDialog->InstagramEbcHeight());
-			obs_data_set_int(s, "instagram_ebc_fps_num", outputDialog->InstagramEbcFpsNum());
-			obs_data_set_int(s, "instagram_ebc_fps_den", outputDialog->InstagramEbcFpsDen());
+
 
 			obs_data_array_push_back(outputs, s);
 			AddServer(mainOutputsLayout, s, outputs);
@@ -351,8 +344,10 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
 			obs_data_set_string(s, "stream_key", outputDialog->outputKey.toUtf8().constData());
 			obs_data_set_bool(s, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(s, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
-			obs_data_set_bool(s, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
-			obs_data_set_bool(s, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
+			obs_data_set_bool(s, "instagram_target", outputDialog->IsVerticalInstagramTarget());
+			obs_data_set_bool(s, "instagram_ebc_reuse", outputDialog->IsVerticalInstagramTarget() && outputDialog->InstagramEbcReuseEnabled());
+			obs_data_set_bool(s, "instagram_original_shared_encoder",
+					  outputDialog->IsVerticalInstagramTarget() && outputDialog->InstagramOriginalSharedEncoderEnabled());
 			obs_data_set_string(s, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
 			obs_data_set_int(s, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
 			obs_data_set_int(s, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
@@ -1060,8 +1055,13 @@ void OBSBasicSettings::AddServer(QFormLayout *outputsLayout, obs_data_t *setting
 			obs_data_set_string(settings, "stream_key", outputDialog->outputKey.toUtf8().constData());
 			obs_data_set_bool(settings, "twitch_enhanced_broadcasting", outputDialog->TwitchEnhancedBroadcastingEnabled());
 			obs_data_set_string(settings, "twitch_ebc_preset", outputDialog->TwitchEbcPreset().toUtf8().constData());
-			obs_data_set_bool(settings, "instagram_ebc_reuse", outputDialog->InstagramEbcReuseEnabled());
-			obs_data_set_bool(settings, "instagram_main_encoder_reuse", outputDialog->InstagramMainEncoderReuseEnabled());
+			if (outputs == vertical_outputs) {
+				obs_data_set_bool(settings, "instagram_target", outputDialog->IsVerticalInstagramTarget());
+				obs_data_set_bool(settings, "instagram_ebc_reuse",
+						  outputDialog->IsVerticalInstagramTarget() && outputDialog->InstagramEbcReuseEnabled());
+				obs_data_set_bool(settings, "instagram_original_shared_encoder",
+						  outputDialog->IsVerticalInstagramTarget() && outputDialog->InstagramOriginalSharedEncoderEnabled());
+			}
 			obs_data_set_string(settings, "instagram_ebc_output_name", outputDialog->InstagramEbcOutputName().toUtf8().constData());
 			obs_data_set_int(settings, "instagram_ebc_video_index", outputDialog->InstagramEbcVideoIndex());
 			obs_data_set_int(settings, "instagram_ebc_width", outputDialog->InstagramEbcWidth());
