@@ -6,20 +6,18 @@ A WEST Gaming-maintained fork of [Aitum Multistream](https://github.com/Aitum/ob
 
 ## Current paired testing candidate — 22 December 2026
 
-The latest official Aitum releases are now integrated in the WEST testing branches. These are **private engineering/test candidates, not merged releases**:
+These are **private engineering/test candidates, not merged releases**. Previous ZIPs from the earlier, now-replaced commits are obsolete and must not be installed.
 
-| Component | Candidate | Branch / HEAD | Windows x64 CI artifact | Artifact SHA-256 |
+| Component | Candidate scope | Branch / HEAD | Windows x64 CI | Artifact |
 |---|---|---|---|---|
-| WEST Vertical Canvas | Aitum 1.6.9 + WEST TikTok/EBC work | [PR #17](https://github.com/westkerberos/obs-vertical-canvas/pull/17), `integration/west-vertical-1.6.9`, `4f6365fe3c427745105759cf854baaa669b4f6f3` | [CI #50359037209](https://github.com/westkerberos/obs-vertical-canvas/actions/runs/50359037209), `vertical-canvas-1.6.9-windows-x64-ef42bd8c3` (artifact ID `17255775146`) | `332e2605b5368a0b8bcf7047ce081701b4c96486ed385b6de813db96d60b4bd` |
-| WEST Aitum Multistream | Aitum 1.1.0 + WEST EBC/Instagram work | [PR #7](https://github.com/westkerberos/obs-aitum-multistream/pull/7), `integration/west-multistream-1.1.0`, `8570146aa5e69242c64aa18169fcfe9ba9d6586d` | [CI #51123003931](https://github.com/westkerberos/obs-aitum-multistream/actions/runs/51123003931), `aitum-multistream-1.1.0-windows-x64-25c0f1ba0` (artifact ID `17574338869`) | `1799525fa48706da44b9aad0406557c9fad40126c610f1cf97b5038e542b634e` |
+| WEST Vertical Canvas | Aitum 1.6.9 build target; established TikTok runtime restored from WEST main; separate Instagram EBC route | [PR #17](https://github.com/westkerberos/obs-vertical-canvas/pull/17), `integration/west-vertical-1.6.9`, `9dabe0b8bfe4f1a9c324353bdfdce5598c5f8963` | [Run #51166453044](https://github.com/westkerberos/obs-vertical-canvas/actions/runs/51166453044) — in progress | Pending |
+| WEST Aitum Multistream | Aitum 1.1.0; Instagram editor and restored native Vertical TikTok editor | [PR #7](https://github.com/westkerberos/obs-aitum-multistream/pull/7), `integration/west-multistream-1.1.0`, `f902e08a552daa6f1cf2dc65fdbca5603c966282` | [Run #51166478217](https://github.com/westkerberos/obs-aitum-multistream/actions/runs/51166478217) — in progress | Pending |
 
-Both builds target **OBS Studio 33.0.3 / Windows x64** and passed Windows build, package and artifact upload. Vertical also passed its TikTok Relay Control Protocol test. Formatting jobs were skipped by the workflow configuration; Linux/macOS jobs are intentionally out of scope.
+The candidate pair targets **OBS Studio 33.0.3 / Windows x64**. Do not use artifacts from earlier commits; use only artifacts generated from the heads shown above after their Windows jobs pass.
 
-The pair retains the official 1.6.9 encoder-reuse shutdown fix and Multistream 1.1.0 profile rename/duplicate, X URL, Vimeo and keyless WHIP/SRT/RIST changes, alongside WEST's EBC lifecycle/lease handling, global NVENC preset selector, exact-resolution EBC portrait selection, TikTok reconnect isolation/manual Landscape retry, Instagram encoder-mode switch, and the existing Main Canvas encoder reuse path.
+TikTok preservation is deliberate: `vertical-canvas.hpp`, `multi-canvas-source.c`, `src/tiktok-output-session.cpp/.h`, `src/tiktok-live-session.cpp`, `src/tiktok-native/live_client.cpp`, `src/tiktok-native/sei_metadata.cpp` and `docs/TIKTOK-LIVE.md` match WEST `main` byte-for-byte. `vertical-canvas.cpp` is based on WEST `main` with Instagram-only EBC lookup/routing and settings persistence added. No experimental TikTok reconnect guard, automatic Landscape retry, packet-signing refactor or new TikTok failure-state logic is included. In Multistream, vertical TikTok creation/editing is routed through `WizardInfoVerticalTikTok()`; the Main Canvas generic RTMP page is unchanged.
 
-**Runtime status: not validated on the user's OBS installation yet.** No live Twitch/YouTube/Instagram/TikTok tests, repeated start/stop cycles, OBS close/reopen tests, or full paired regression have been completed for this pair. Keep both PRs open as drafts; do not replace the current working installation or call these production-ready solely because CI is green.
-
-OBS 33.0.3 remains the latest stable host. DroidCam OBS 2.5.1 remains the latest official version checked; its OBS 33 installer exists, but no update is needed unless the installed module is older. The custom DirectShow MJPEG patch is already based on OBS 33.0.3 and does not need rebasing while that remains the current OBS release.
+**Runtime status: not validated on the user's OBS installation.** Live Twitch/YouTube/Instagram/TikTok sessions, repeated start/stop, OBS close/reopen, and fault-isolation tests remain pending. Both PRs stay open as drafts; do not replace the working installation or call these production-ready because CI is green.
 
 ## Component ownership
 
