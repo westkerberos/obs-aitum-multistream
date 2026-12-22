@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QString>
 #include "obs-data.h"
+#include <cstdint>
 
 class OutputDialog : public QDialog {
 	Q_OBJECT
@@ -23,9 +24,10 @@ private:
 	QWidget *WizardInfoTwitter(bool edit = false);
 	QWidget *WizardInfoUnknown(bool edit = false);
 	QWidget *WizardInfoTwitch(bool edit = false);
-	QWidget *WizardInfoTrovo(bool edit = false);
+	QWidget *WizardInfoVimeo(bool edit = false);
 	QWidget *WizardInfoTikTok(bool edit = false);
 	QWidget *WizardInfoFacebook(bool edit = false);
+	QWidget *WizardInfoInstagram(bool edit = false);
 
 	// Platform icons
 	QIcon platformIconTwitch = QIcon(":/aitum/media/twitch.png");
@@ -33,7 +35,7 @@ private:
 	QIcon platformIconKick = QIcon(":/aitum/media/kick.png");
 	QIcon platformIconTikTok = QIcon(":/aitum/media/tiktok.png");
 	QIcon platformIconTwitter = QIcon(":/aitum/media/twitter.png");
-	QIcon platformIconTrovo = QIcon(":/aitum/media/trovo.png");
+	QIcon platformIconVimeo = QIcon(":/aitum/media/vimeo.png");
 	QIcon platformIconFacebook = QIcon(":/aitum/media/facebook.png");
 	QIcon platformIconUnknown = QIcon(":/aitum/media/unknown.png");
 
@@ -57,7 +59,17 @@ private:
 	QStringList otherNames;
 	bool verticalCanvasTarget = false;
 	bool tiktokTarget = false;
+	bool instagramTarget = false;
 	bool twitchEnhancedBroadcasting = false;
+	QString twitchEbcPreset = QStringLiteral("auto");
+	bool instagramEbcReuse = false;
+	bool instagramOriginalSharedEncoder = true;
+	QString instagramEbcOutputName;
+	int instagramEbcVideoIndex = -1;
+	uint32_t instagramEbcWidth = 0;
+	uint32_t instagramEbcHeight = 0;
+	uint32_t instagramEbcFpsNum = 0;
+	uint32_t instagramEbcFpsDen = 0;
 	obs_data_t *tiktokSettings = nullptr;
 
 	bool ConfigureVerticalTikTok(QWidget *parent);
@@ -72,7 +84,18 @@ public:
 	QString outputName;
 	QString outputServer;
 	QString outputKey;
-	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget; }
+	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget && !instagramTarget; }
+	bool IsVerticalInstagramTarget() const { return verticalCanvasTarget && instagramTarget; }
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
+	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
+	bool InstagramEbcReuseEnabled() const { return instagramEbcReuse; }
+	bool InstagramOriginalSharedEncoderEnabled() const { return instagramOriginalSharedEncoder; }
+	QString InstagramEbcOutputName() const { return instagramEbcOutputName; }
+	int InstagramEbcVideoIndex() const { return instagramEbcVideoIndex; }
+	uint32_t InstagramEbcWidth() const { return instagramEbcWidth; }
+	uint32_t InstagramEbcHeight() const { return instagramEbcHeight; }
+	uint32_t InstagramEbcFpsNum() const { return instagramEbcFpsNum; }
+	uint32_t InstagramEbcFpsDen() const { return instagramEbcFpsDen; }
 };
+
