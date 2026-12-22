@@ -16,6 +16,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSizePolicy>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -69,7 +70,7 @@ static bool EnumerateInstagramEbcOutput(void *opaque, obs_output_t *output)
 	const QString ebcName = QString::fromUtf8(outputName + std::strlen(kInstagramEbcOutputPrefix));
 	for (size_t index = 0; index < MAX_OUTPUT_VIDEO_ENCODERS; ++index) {
 		obs_encoder_t *encoder = obs_output_get_video_encoder2(output, index);
-		if (!encoder || !obs_encoder_active(encoder))
+		if (!encoder)
 			continue;
 
 		const uint32_t width = obs_encoder_get_width(encoder);
@@ -176,11 +177,6 @@ void OutputDialog::validateOutputs(QPushButton *confirmButton)
 	const bool keylessProtocol = outputServer.contains("whip", Qt::CaseInsensitive) ||
 		outputServer.startsWith("srt://", Qt::CaseInsensitive) ||
 		outputServer.startsWith("rist://", Qt::CaseInsensitive);
-	const bool instagramNeedsSharedTrack = IsInstagramDestination(outputServer, outputName);
-	if (instagramNeedsSharedTrack && !instagramEbcReuse && !instagramMainEncoderReuse) {
-		confirmButton->setEnabled(false);
-		return;
-	}
 	const bool validServer = !outputServer.isEmpty();
 	const bool validKey = !outputKey.isEmpty() || keylessProtocol;
 
@@ -452,7 +448,7 @@ OutputDialog::OutputDialog(QDialog *parent, QStringList _otherNames, bool _verti
 	//
 	setModal(true);
 	setContentsMargins(0, 0, 0, 0);
-	setFixedSize(650, verticalCanvasTarget ? 500 : 470);
+	setFixedSize(650, verticalCanvasTarget ? 560 : 470);
 
 	stackedWidget = new QStackedWidget;
 
@@ -470,6 +466,7 @@ OutputDialog::OutputDialog(QDialog *parent, QStringList _otherNames, bool _verti
 	stackedWidget->addWidget(WizardInfoVimeo());
 	stackedWidget->addWidget(WizardInfoTikTok());
 	stackedWidget->addWidget(WizardInfoFacebook());
+	stackedWidget->addWidget(WizardInfoInstagram());
 
 	stackedWidget->setCurrentIndex(0);
 
@@ -516,8 +513,9 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 		instagramEbcReuse = obs_data_get_bool(existingSettings, "instagram_ebc_reuse");
 		// Preserve the pre-feature Instagram route for existing destinations:
 		// it reused OBS's active main encoder rather than a per-destination encoder.
-		instagramMainEncoderReuse = obs_data_get_bool(existingSettings, "instagram_main_encoder_reuse") ||
-			!instagramEbcReuse;
+		instagramOriginalSharedEncoder = obs_data_has_user_value(existingSettings, "instagram_original_shared_encoder")
+			? obs_data_get_bool(existingSettings, "instagram_original_shared_encoder")
+			: !instagramEbcReuse;
 		instagramEbcOutputName = QString::fromUtf8(obs_data_get_string(existingSettings, "instagram_ebc_output_name"));
 		instagramEbcVideoIndex = static_cast<int>(obs_data_get_int(existingSettings, "instagram_ebc_video_index"));
 		instagramEbcWidth = static_cast<uint32_t>(obs_data_get_int(existingSettings, "instagram_ebc_width"));
@@ -543,12 +541,14 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 			server.contains("tiktokcdn-", Qt::CaseInsensitive) ||
 			server.contains("tiktok", Qt::CaseInsensitive) ||
 			name.contains("tiktok", Qt::CaseInsensitive);
+		instagramTarget = obs_data_get_bool(tiktokSettings, "instagram_target") ||
+			IsInstagramDestination(server, name);
 	}
 
 	//
 	setModal(true);
 	setContentsMargins(0, 0, 0, 0);
-	setFixedSize(650, 470);
+	setFixedSize(650, verticalCanvasTarget ? 560 : 470);
 
 	auto layout = new QVBoxLayout();
 
@@ -557,6 +557,8 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 	// the settings marker rather than trying to infer its provider from the URL.
 	if (verticalCanvasTarget && tiktokTarget) {
 		layout->addWidget(WizardInfoTikTok(true));
+	} else if (verticalCanvasTarget && instagramTarget) {
+		layout->addWidget(WizardInfoInstagram(true));
 	} else if (outputServer.contains(QString::fromUtf8("ingest.global-contribute.live-video.net")) ||
 	    outputServer.contains(QString::fromUtf8(".contribute.live-video.net")) ||
 	    outputServer.contains(QString::fromUtf8(".twitch.tv"))) { // twitch
@@ -629,6 +631,12 @@ QWidget *OutputDialog::WizardServicePage()
 	rowTwo->addWidget(selectionButton(obs_module_text("OtherService"), platformIconUnknown, 4));
 
 	selectionLayout->addLayout(rowTwo);
+
+	if (verticalCanvasTarget) {
+		auto rowThree = new QHBoxLayout;
+		rowThree->addWidget(selectionButton("Instagram", platformIconUnknown, 9));
+		selectionLayout->addLayout(rowThree);
+	}
 
 	//
 	pageLayout->addLayout(selectionLayout);
@@ -925,171 +933,6 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 	// Server key info
 	formLayout->addWidget(generateInfoLabel("CustomStreamKeyInfo"));
 
-	// Instagram can either share a real Twitch EBC track or keep the original
-	// OBS main-output encoder path. Both choices reuse existing encoders.
-	auto instagramModeCombo = new QComboBox(page);
-	instagramModeCombo->setMinimumHeight(30);
-	instagramModeCombo->setStyleSheet("padding: 4px 8px;");
-	instagramModeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeEbc")), QStringLiteral("ebc"));
-	instagramModeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeMain")), QStringLiteral("main"));
-	instagramModeCombo->setCurrentIndex(instagramMainEncoderReuse ? 1 : 0);
-	auto instagramModeLabel = generateFormLabel("InstagramEncoderMode");
-	formLayout->addRow(instagramModeLabel, instagramModeCombo);
-
-	auto instagramEbcRow = new QWidget(page);
-	auto instagramEbcLayout = new QHBoxLayout(instagramEbcRow);
-	instagramEbcLayout->setContentsMargins(0, 0, 0, 0);
-	auto instagramEbcCombo = new QComboBox(instagramEbcRow);
-	instagramEbcCombo->setMinimumHeight(30);
-	instagramEbcCombo->setStyleSheet("padding: 4px 8px;");
-	auto instagramEbcRefresh = new QPushButton(QString::fromUtf8(obs_module_text("InstagramEbcRefresh")), instagramEbcRow);
-	instagramEbcLayout->addWidget(instagramEbcCombo, 1);
-	instagramEbcLayout->addWidget(instagramEbcRefresh);
-	auto instagramEbcLabel = generateFormLabel("InstagramEbcVideoSource");
-	formLayout->addRow(instagramEbcLabel, instagramEbcRow);
-
-	auto instagramEbcInfo = new QLabel(instagramEbcRow);
-	instagramEbcInfo->setWordWrap(true);
-	instagramEbcInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcVideoSourceInfo")));
-	formLayout->addRow(QString(), instagramEbcInfo);
-
-	auto instagramMainInfo = new QLabel(page);
-	instagramMainInfo->setWordWrap(true);
-	instagramMainInfo->setText(QString::fromUtf8(obs_module_text("InstagramEncoderModeMainInfo")));
-	formLayout->addRow(QString(), instagramMainInfo);
-
-	auto populateInstagramEbcTracks = [this, instagramEbcCombo, instagramEbcInfo] {
-		const bool hadSavedSelection = !instagramEbcOutputName.isEmpty() && instagramEbcVideoIndex >= 0 &&
-			instagramEbcWidth && instagramEbcHeight && instagramEbcFpsNum && instagramEbcFpsDen;
-		const QString savedOutputName = instagramEbcOutputName;
-		const int savedIndex = instagramEbcVideoIndex;
-		const uint32_t savedWidth = instagramEbcWidth;
-		const uint32_t savedHeight = instagramEbcHeight;
-		const uint32_t savedFpsNum = instagramEbcFpsNum;
-		const uint32_t savedFpsDen = instagramEbcFpsDen;
-
-		instagramEbcCombo->clear();
-		instagramEbcCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEbcSelectTrack")), QVariantMap());
-		const auto tracks = GetActiveInstagramEbcTracks();
-		int savedItem = -1;
-		int preferred60Item = -1;
-
-		for (const auto &track : tracks) {
-			const int item = instagramEbcCombo->count();
-			instagramEbcCombo->addItem(InstagramEbcTrackLabel(track), InstagramEbcTrackData(track));
-			if (track.outputName == savedOutputName && track.index == savedIndex &&
-			    track.width == savedWidth && track.height == savedHeight &&
-			    track.fpsNum == savedFpsNum && track.fpsDen == savedFpsDen)
-				savedItem = item;
-
-			const double fps = track.fpsDen
-						   ? static_cast<double>(track.fpsNum) / track.fpsDen
-						   : 0.0;
-			if (preferred60Item < 0 && track.width == 720 && track.height == 1280 &&
-			    std::fabs(fps - 60.0) < 0.1)
-				preferred60Item = item;
-		}
-
-		if (tracks.empty() && hadSavedSelection) {
-			InstagramEbcTrack savedTrack;
-			savedTrack.outputName = savedOutputName;
-			savedTrack.index = savedIndex;
-			savedTrack.width = savedWidth;
-			savedTrack.height = savedHeight;
-			savedTrack.fpsNum = savedFpsNum;
-			savedTrack.fpsDen = savedFpsDen;
-			instagramEbcCombo->addItem(
-				QString::fromUtf8(obs_module_text("InstagramEbcSavedTrackOffline")).arg(InstagramEbcTrackLabel(savedTrack)),
-				InstagramEbcTrackData(savedTrack));
-			instagramEbcCombo->setCurrentIndex(1);
-			instagramEbcInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcSavedTrackOfflineInfo")));
-		} else if (savedItem >= 0) {
-			instagramEbcCombo->setCurrentIndex(savedItem);
-			instagramEbcInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcVideoSourceInfo")));
-		} else if (!hadSavedSelection && preferred60Item >= 0) {
-			instagramEbcCombo->setCurrentIndex(preferred60Item);
-			instagramEbcInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcVideoSourceInfo")));
-		} else {
-			instagramEbcCombo->setCurrentIndex(0);
-			instagramEbcInfo->setText(tracks.empty()
-				? QString::fromUtf8(obs_module_text("InstagramEbcNoActiveTracks"))
-				: QString::fromUtf8(obs_module_text("InstagramEbc720p60Unavailable")));
-		}
-	};
-
-	auto updateInstagramEbcSelection = [this, instagramEbcCombo, confirmButton] {
-		if (instagramMainEncoderReuse) {
-			instagramEbcReuse = false;
-			validateOutputs(confirmButton);
-			return;
-		}
-		const QVariantMap data = instagramEbcCombo->currentData().toMap();
-		instagramEbcReuse = data.value(QStringLiteral("valid")).toBool();
-		if (!instagramEbcReuse) {
-			instagramEbcOutputName.clear();
-			instagramEbcVideoIndex = -1;
-			instagramEbcWidth = instagramEbcHeight = 0;
-			instagramEbcFpsNum = instagramEbcFpsDen = 0;
-			validateOutputs(confirmButton);
-			return;
-		}
-		instagramEbcOutputName = data.value(QStringLiteral("output_name")).toString();
-		instagramEbcVideoIndex = data.value(QStringLiteral("video_index")).toInt();
-		instagramEbcWidth = static_cast<uint32_t>(data.value(QStringLiteral("width")).toUInt());
-		instagramEbcHeight = static_cast<uint32_t>(data.value(QStringLiteral("height")).toUInt());
-		instagramEbcFpsNum = static_cast<uint32_t>(data.value(QStringLiteral("fps_num")).toUInt());
-		instagramEbcFpsDen = static_cast<uint32_t>(data.value(QStringLiteral("fps_den")).toUInt());
-		validateOutputs(confirmButton);
-	};
-
-	auto updateInstagramControls = [this, instagramModeLabel, instagramModeCombo, instagramEbcLabel,
-					 instagramEbcRow, instagramEbcInfo, instagramMainInfo,
-					 instagramEbcCombo, populateInstagramEbcTracks] {
-		const bool visible = IsInstagramDestination(outputServer, outputName);
-		const bool useMain = instagramMainEncoderReuse;
-		instagramModeLabel->setVisible(visible);
-		instagramModeCombo->setVisible(visible);
-		instagramEbcLabel->setVisible(visible && !useMain);
-		instagramEbcRow->setVisible(visible && !useMain);
-		instagramEbcInfo->setVisible(visible && !useMain);
-		instagramMainInfo->setVisible(visible && useMain);
-		if (visible && !useMain && instagramEbcCombo->count() <= 1)
-			populateInstagramEbcTracks();
-	};
-	auto updateInstagramMode = [this, instagramModeCombo, updateInstagramEbcSelection, updateInstagramControls,
-				    confirmButton] {
-		instagramMainEncoderReuse = instagramModeCombo->currentData().toString() == QStringLiteral("main");
-		if (instagramMainEncoderReuse) {
-			instagramEbcReuse = false;
-			validateOutputs(confirmButton);
-		} else {
-			updateInstagramEbcSelection();
-		}
-		updateInstagramControls();
-	};
-	connect(instagramModeCombo, &QComboBox::currentIndexChanged, [updateInstagramMode](int) {
-		updateInstagramMode();
-	});
-	connect(instagramEbcRefresh, &QPushButton::clicked, [populateInstagramEbcTracks, updateInstagramEbcSelection] {
-		populateInstagramEbcTracks();
-		updateInstagramEbcSelection();
-	});
-	connect(instagramEbcCombo, &QComboBox::currentIndexChanged, [updateInstagramEbcSelection](int) {
-		updateInstagramEbcSelection();
-	});
-
-	connect(serverSelection, &QLineEdit::textChanged, [this, serverSelection, updateInstagramControls] {
-		outputServer = serverSelection->text();
-		updateInstagramControls();
-	});
-	connect(outputNameField, &QLineEdit::textChanged, [this, outputNameField, updateInstagramControls] {
-		outputName = outputNameField->text();
-		updateInstagramControls();
-	});
-	populateInstagramEbcTracks();
-	updateInstagramMode();
-	updateInstagramControls();
-
 	contentLayout->addLayout(formLayout);
 
 	// spacing
@@ -1104,23 +947,8 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 	// Controls layout
 	auto controlsLayout = generateWizardButtonLayout(confirmButton, serviceButton, edit);
 
-	// Save the selected already-running Twitch EBC track with the RTMP destination.
-	connect(confirmButton, &QPushButton::clicked,
-		[this, outputNameField, serverSelection, outputKeyField, updateInstagramMode] {
-			outputName = outputNameField->text();
-			outputServer = serverSelection->text();
-			outputKey = outputKeyField->text();
-			updateInstagramMode();
-			if (!IsInstagramDestination(outputServer, outputName)) {
-				instagramMainEncoderReuse = false;
-				instagramEbcReuse = false;
-				instagramEbcOutputName.clear();
-				instagramEbcVideoIndex = -1;
-				instagramEbcWidth = instagramEbcHeight = 0;
-				instagramEbcFpsNum = instagramEbcFpsDen = 0;
-			}
-			acceptOutputs();
-		});
+	// Confirm the generic custom RTMP destination.
+	connect(confirmButton, &QPushButton::clicked, [this] { acceptOutputs(); });
 
 	// Hook it all together
 	pageLayout->addLayout(controlsLayout, 1);
@@ -1141,6 +969,189 @@ QWidget *OutputDialog::WizardInfoUnknown(bool edit)
 
 	return page;
 }
+
+
+QWidget *OutputDialog::WizardInfoInstagram(bool edit)
+{
+	auto page = new QWidget(this);
+	page->setStyleSheet("padding: 0px; margin: 0px;");
+
+	auto pageLayout = new QVBoxLayout;
+	pageLayout->setSpacing(10);
+
+	auto title = new QLabel(QString::fromUtf8(obs_module_text(edit ? "InstagramServiceInfoEdit" : "InstagramServiceInfo")));
+	title->setWordWrap(true);
+	pageLayout->addWidget(title);
+
+	auto formLayout = new QFormLayout;
+	formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+	formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
+	formLayout->setSpacing(10);
+
+	auto confirmButton = generateButton(QString(obs_module_text(edit ? "SaveOutput" : "CreateOutput")));
+	auto outputNameField = generateOutputNameField("InstagramOutput", confirmButton, edit);
+	formLayout->addRow(generateFormLabel("OutputName"), outputNameField);
+
+	auto serverSelection = generateOutputServerField(confirmButton, false, edit);
+	formLayout->addRow(generateFormLabel("CustomServer"), serverSelection);
+	formLayout->addWidget(generateInfoLabel("CustomServerInfo"));
+
+	auto outputKeyField = generateOutputKeyField(confirmButton, edit);
+	formLayout->addRow(generateFormLabel("CustomStreamKey"), outputKeyField);
+	formLayout->addWidget(generateInfoLabel("CustomStreamKeyInfo"));
+
+	auto modeCombo = new QComboBox(page);
+	modeCombo->setMinimumHeight(30);
+	modeCombo->setStyleSheet("padding: 4px 8px;");
+	modeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeEbc")), QStringLiteral("ebc"));
+	modeCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEncoderModeMain")), QStringLiteral("original"));
+	modeCombo->setCurrentIndex(instagramEbcReuse ? 0 : 1);
+	formLayout->addRow(generateFormLabel("InstagramEncoderMode"), modeCombo);
+
+	auto trackRow = new QWidget(page);
+	auto trackLayout = new QHBoxLayout(trackRow);
+	trackLayout->setContentsMargins(0, 0, 0, 0);
+	auto trackCombo = new QComboBox(trackRow);
+	trackCombo->setMinimumHeight(30);
+	trackCombo->setStyleSheet("padding: 4px 8px;");
+	auto refreshButton = new QPushButton(QString::fromUtf8(obs_module_text("InstagramEbcRefresh")), trackRow);
+	trackLayout->addWidget(trackCombo, 1);
+	trackLayout->addWidget(refreshButton);
+	formLayout->addRow(generateFormLabel("InstagramEbcVideoSource"), trackRow);
+
+	auto trackInfo = new QLabel(page);
+	trackInfo->setWordWrap(true);
+	formLayout->addRow(QString(), trackInfo);
+
+	auto originalInfo = new QLabel(page);
+	originalInfo->setWordWrap(true);
+	originalInfo->setText(QString::fromUtf8(obs_module_text("InstagramEncoderModeMainInfo")));
+	formLayout->addRow(QString(), originalInfo);
+
+	auto populateTracks = [this, trackCombo, trackInfo] {
+		const bool hasSavedSelection = !instagramEbcOutputName.isEmpty() && instagramEbcVideoIndex >= 0 &&
+			instagramEbcWidth && instagramEbcHeight && instagramEbcFpsNum && instagramEbcFpsDen;
+		const QString savedOutput = instagramEbcOutputName;
+		const int savedIndex = instagramEbcVideoIndex;
+		const uint32_t savedWidth = instagramEbcWidth;
+		const uint32_t savedHeight = instagramEbcHeight;
+		const uint32_t savedFpsNum = instagramEbcFpsNum;
+		const uint32_t savedFpsDen = instagramEbcFpsDen;
+
+		const QSignalBlocker blocker(trackCombo);
+		trackCombo->clear();
+		trackCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEbcSelectTrack")), QVariantMap());
+		const auto tracks = GetActiveInstagramEbcTracks();
+		int savedItem = -1;
+		int firstItem = -1;
+		for (const auto &track : tracks) {
+			const int itemIndex = trackCombo->count();
+			trackCombo->addItem(InstagramEbcTrackLabel(track), InstagramEbcTrackData(track));
+			if (firstItem < 0)
+				firstItem = itemIndex;
+			if (track.outputName == savedOutput && track.index == savedIndex &&
+			    track.width == savedWidth && track.height == savedHeight &&
+			    track.fpsNum == savedFpsNum && track.fpsDen == savedFpsDen)
+				savedItem = itemIndex;
+		}
+
+		if (savedItem >= 0) {
+			trackCombo->setCurrentIndex(savedItem);
+			trackInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcVideoSourceInfo")));
+		} else if (!tracks.empty()) {
+			trackCombo->setCurrentIndex(firstItem);
+			trackInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcVideoSourceInfo")));
+		} else if (hasSavedSelection) {
+			InstagramEbcTrack savedTrack;
+			savedTrack.outputName = savedOutput;
+			savedTrack.index = savedIndex;
+			savedTrack.width = savedWidth;
+			savedTrack.height = savedHeight;
+			savedTrack.fpsNum = savedFpsNum;
+			savedTrack.fpsDen = savedFpsDen;
+			trackCombo->addItem(QString::fromUtf8(obs_module_text("InstagramEbcSavedTrackOffline")).arg(InstagramEbcTrackLabel(savedTrack)),
+					    InstagramEbcTrackData(savedTrack));
+			trackCombo->setCurrentIndex(1);
+			trackInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcSavedTrackOfflineInfo")));
+		} else {
+			trackCombo->setCurrentIndex(0);
+			trackInfo->setText(QString::fromUtf8(obs_module_text("InstagramEbcNoActiveTracks")));
+		}
+	};
+
+	auto updateSelection = [this, trackCombo, modeCombo, confirmButton, trackRow, trackInfo, originalInfo] {
+		const bool useEbc = modeCombo->currentData().toString() == QStringLiteral("ebc");
+		instagramOriginalSharedEncoder = !useEbc;
+		instagramEbcReuse = false;
+		if (useEbc) {
+			const QVariantMap data = trackCombo->currentData().toMap();
+			instagramEbcReuse = data.value(QStringLiteral("valid")).toBool();
+			if (instagramEbcReuse) {
+				instagramEbcOutputName = data.value(QStringLiteral("output_name")).toString();
+				instagramEbcVideoIndex = data.value(QStringLiteral("video_index")).toInt();
+				instagramEbcWidth = static_cast<uint32_t>(data.value(QStringLiteral("width")).toUInt());
+				instagramEbcHeight = static_cast<uint32_t>(data.value(QStringLiteral("height")).toUInt());
+				instagramEbcFpsNum = static_cast<uint32_t>(data.value(QStringLiteral("fps_num")).toUInt());
+				instagramEbcFpsDen = static_cast<uint32_t>(data.value(QStringLiteral("fps_den")).toUInt());
+			}
+		}
+		trackRow->setVisible(useEbc);
+		trackInfo->setVisible(useEbc);
+		originalInfo->setVisible(!useEbc);
+
+		outputName = outputNameField->text();
+		outputServer = serverSelection->text();
+		outputKey = outputKeyField->text();
+		validateOutputs(confirmButton);
+		if (useEbc && !instagramEbcReuse)
+			confirmButton->setEnabled(false);
+	};
+
+	connect(modeCombo, &QComboBox::currentIndexChanged, [populateTracks, updateSelection](int) {
+		populateTracks();
+		updateSelection();
+	});
+	connect(trackCombo, &QComboBox::currentIndexChanged, [updateSelection](int) {
+		updateSelection();
+	});
+	connect(refreshButton, &QPushButton::clicked, [populateTracks, updateSelection] {
+		populateTracks();
+		updateSelection();
+	});
+	connect(outputNameField, &QLineEdit::textChanged, [this, updateSelection](const QString &value) {
+		outputName = value;
+		updateSelection();
+	});
+	connect(serverSelection, &QLineEdit::textChanged, [this, updateSelection](const QString &value) {
+		outputServer = value;
+		updateSelection();
+	});
+	connect(outputKeyField, &QLineEdit::textChanged, [this, updateSelection](const QString &value) {
+		outputKey = value;
+		updateSelection();
+	});
+
+	populateTracks();
+	updateSelection();
+
+	auto serviceButton = edit ? nullptr : generateBackButton();
+	auto controlsLayout = generateWizardButtonLayout(confirmButton, serviceButton, edit);
+	connect(confirmButton, &QPushButton::clicked, [this, outputNameField, serverSelection, outputKeyField, updateSelection] {
+		outputName = outputNameField->text();
+		outputServer = serverSelection->text();
+		outputKey = outputKeyField->text();
+		updateSelection();
+		instagramTarget = true;
+		acceptOutputs();
+	});
+
+	pageLayout->addLayout(formLayout);
+	pageLayout->addStretch(1);
+	pageLayout->addLayout(controlsLayout);
+	page->setLayout(pageLayout);
+	return page;
+}
+
 
 QWidget *OutputDialog::WizardInfoTwitch(bool edit)
 {
@@ -1370,9 +1381,6 @@ bool OutputDialog::ConfigureVerticalTikTok(QWidget *parent)
 
 QWidget *OutputDialog::WizardInfoFacebook(bool edit)
 {
-	if (verticalCanvasTarget)
-		return WizardInfoVerticalTikTok(edit);
-
 	auto page = new QWidget(this);
 	page->setStyleSheet("padding: 0px; margin: 0px;");
 
