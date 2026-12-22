@@ -1453,16 +1453,49 @@ bool MultistreamDock::StartOutput(obs_data_t *settings, QPushButton *streamButto
 	obs_encoder_t *aenc = nullptr;
 	auto advanced = obs_data_get_bool(settings, "advanced");
 	const bool useInstagramEbcTrack = obs_data_get_bool(settings, "instagram_ebc_reuse");
+	const bool useInstagramMainEncoder = obs_data_get_bool(settings, "instagram_main_encoder_reuse");
 	const char *instagramServer = obs_data_get_string(settings, "stream_server");
 	const char *instagramName = obs_data_get_string(settings, "name");
 	const bool instagramDestination = IsInstagramDestination(instagramServer, instagramName);
-	if (instagramDestination && !useInstagramEbcTrack) {
+	if (instagramDestination && !useInstagramEbcTrack && !useInstagramMainEncoder) {
 		QMessageBox::warning(
 			this, QStringLiteral("Instagram"),
 			QString::fromUtf8(obs_module_text("InstagramEbcSelectTrackRequired")));
 		return false;
 	}
-	if (useInstagramEbcTrack) {
+	if (useInstagramMainEncoder) {
+		if (!instagramDestination) {
+			QMessageBox::warning(this, QStringLiteral("Instagram"),
+					     QStringLiteral("El modo de encoder principal solo se puede usar en una salida de Instagram."));
+			return false;
+		}
+
+		// Exact legacy/original route: reuse OBS's active main streaming output.
+		// Do not create, scale, or configure a per-destination encoder.
+		auto main_output = obs_frontend_get_streaming_output();
+		if (!main_output || !obs_output_active(main_output)) {
+			if (main_output)
+				obs_output_release(main_output);
+			QMessageBox::warning(this, QString::fromUtf8(obs_module_text("MainOutputNotActive")),
+					     QString::fromUtf8(obs_module_text("MainOutputNotActive")));
+			return false;
+		}
+		venc = obs_output_get_video_encoder(main_output);
+		aenc = obs_output_get_audio_encoder(main_output, 0);
+		const uint32_t width = venc ? obs_encoder_get_width(venc) : 0;
+		const uint32_t height = venc ? obs_encoder_get_height(venc) : 0;
+		const bool encodersActive = venc && aenc && obs_encoder_active(venc) && obs_encoder_active(aenc);
+		obs_output_release(main_output);
+		if (!encodersActive) {
+			venc = nullptr;
+			aenc = nullptr;
+			QMessageBox::warning(this, QStringLiteral("Instagram"),
+					     QStringLiteral("La salida principal de OBS no tiene encoders activos para compartir."));
+			return false;
+		}
+		blog(LOG_INFO, "[Aitum Instagram] Reusing the original OBS main output encoder: %ux%u; no new encoders created.",
+		     width, height);
+	} else if (useInstagramEbcTrack) {
 		if (!instagramDestination) {
 			QMessageBox::warning(this, QStringLiteral("Instagram"),
 					     QStringLiteral("La reutilización de Twitch EBC solo se puede usar en una salida de Instagram."));
