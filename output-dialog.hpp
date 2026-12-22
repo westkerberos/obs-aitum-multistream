@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QString>
 #include "obs-data.h"
+#include <cstdint>
 
 class OutputDialog : public QDialog {
 	Q_OBJECT
@@ -59,6 +60,13 @@ private:
 	bool tiktokTarget = false;
 	bool twitchEnhancedBroadcasting = false;
 	QString twitchEbcPreset = QStringLiteral("auto");
+	bool instagramEbcReuse = false;
+	QString instagramEbcOutputName;
+	int instagramEbcVideoIndex = -1;
+	uint32_t instagramEbcWidth = 0;
+	uint32_t instagramEbcHeight = 0;
+	uint32_t instagramEbcFpsNum = 0;
+	uint32_t instagramEbcFpsDen = 0;
 	obs_data_t *tiktokSettings = nullptr;
 
 	bool ConfigureVerticalTikTok(QWidget *parent);
@@ -77,5 +85,12 @@ public:
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
 	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
+	bool InstagramEbcReuseEnabled() const { return instagramEbcReuse; }
+	QString InstagramEbcOutputName() const { return instagramEbcOutputName; }
+	int InstagramEbcVideoIndex() const { return instagramEbcVideoIndex; }
+	uint32_t InstagramEbcWidth() const { return instagramEbcWidth; }
+	uint32_t InstagramEbcHeight() const { return instagramEbcHeight; }
+	uint32_t InstagramEbcFpsNum() const { return instagramEbcFpsNum; }
+	uint32_t InstagramEbcFpsDen() const { return instagramEbcFpsDen; }
 };
 
