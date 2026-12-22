@@ -27,6 +27,7 @@ private:
 	QWidget *WizardInfoVimeo(bool edit = false);
 	QWidget *WizardInfoTikTok(bool edit = false);
 	QWidget *WizardInfoFacebook(bool edit = false);
+	QWidget *WizardInfoInstagram(bool edit = false);
 
 	// Platform icons
 	QIcon platformIconTwitch = QIcon(":/aitum/media/twitch.png");
@@ -58,10 +59,11 @@ private:
 	QStringList otherNames;
 	bool verticalCanvasTarget = false;
 	bool tiktokTarget = false;
+	bool instagramTarget = false;
 	bool twitchEnhancedBroadcasting = false;
 	QString twitchEbcPreset = QStringLiteral("auto");
 	bool instagramEbcReuse = false;
-	bool instagramMainEncoderReuse = false;
+	bool instagramOriginalSharedEncoder = true;
 	QString instagramEbcOutputName;
 	int instagramEbcVideoIndex = -1;
 	uint32_t instagramEbcWidth = 0;
@@ -83,11 +85,12 @@ public:
 	QString outputServer;
 	QString outputKey;
 	bool IsVerticalTikTokTarget() const { return verticalCanvasTarget && tiktokTarget; }
+	bool IsVerticalInstagramTarget() const { return verticalCanvasTarget && instagramTarget; }
 	bool TwitchEnhancedBroadcastingEnabled() const { return twitchEnhancedBroadcasting; }
 	QString TwitchEbcPreset() const { return twitchEbcPreset; }
 	obs_data_t *TikTokSettings() const { return tiktokSettings; }
 	bool InstagramEbcReuseEnabled() const { return instagramEbcReuse; }
-	bool InstagramMainEncoderReuseEnabled() const { return instagramMainEncoderReuse; }
+	bool InstagramOriginalSharedEncoderEnabled() const { return instagramOriginalSharedEncoder; }
 	QString InstagramEbcOutputName() const { return instagramEbcOutputName; }
 	int InstagramEbcVideoIndex() const { return instagramEbcVideoIndex; }
 	uint32_t InstagramEbcWidth() const { return instagramEbcWidth; }
