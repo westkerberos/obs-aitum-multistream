@@ -555,10 +555,10 @@ OutputDialog::OutputDialog(QDialog *parent, QString name, QString server, QStrin
 	// Add the appropriate page to the layout based upon the server URL.
 	// A native TikTok target can use a placeholder RTMP URL, so identify it from
 	// the settings marker rather than trying to infer its provider from the URL.
-	if (verticalCanvasTarget && tiktokTarget) {
-		layout->addWidget(WizardInfoTikTok(true));
-	} else if (verticalCanvasTarget && instagramTarget) {
+	if (verticalCanvasTarget && instagramTarget) {
 		layout->addWidget(WizardInfoInstagram(true));
+	} else if (verticalCanvasTarget && tiktokTarget) {
+		layout->addWidget(WizardInfoTikTok(true));
 	} else if (outputServer.contains(QString::fromUtf8("ingest.global-contribute.live-video.net")) ||
 	    outputServer.contains(QString::fromUtf8(".contribute.live-video.net")) ||
 	    outputServer.contains(QString::fromUtf8(".twitch.tv"))) { // twitch
